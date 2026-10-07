@@ -24,7 +24,7 @@ internal sealed class WeatherDashboardPageState
     public bool IsStationsLoading { get; set; }
     public bool IsMonthNavigationLoading { get; set; }
     public bool IsLocating { get; set; }
-    public bool IsBusy => IsRefreshing || IsMonthNavigationLoading || IsLocating;
+    public bool IsBusy => IsRefreshing || IsMonthNavigationLoading;
     public string StationDisplayName => Snapshot?.StationName ?? "Selected coordinates";
     public string LastUpdatedTime => WeatherTime.FormatUpdated(Snapshot?.LastUpdated);
     public string SelectedMonthLabel => SelectedMonth.ToString("MMMM yyyy", WeatherTime.Culture);

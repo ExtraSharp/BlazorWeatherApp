@@ -13,7 +13,9 @@ public partial class Index : IAsyncDisposable
     private WeatherDashboardPageState State { get; } = new();
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _loadCancellation;
+    private CancellationTokenSource? _locationCancellation;
     private long _activeLoadVersion;
+    private long _locationVersion;
     private string TodayLabel => WeatherDashboardPageState.FormatDayLabel(GetToday());
     private bool IsLeapDay => GetToday() is { Month: 2, Day: 29 };
     private bool CanGoPrevious => State.SelectedMonth > new DateTime(Options.Value.EarliestYear, 1, 1);
@@ -52,6 +54,7 @@ public partial class Index : IAsyncDisposable
 
     private async Task RefreshData()
     {
+        CancelLocationLookup();
         if (!State.TryNormalizeCoordinates(out var latitude, out var longitude))
         {
             State.SetError(WeatherDashboardPageState.InvalidCoordinatesMessage);
@@ -88,6 +91,7 @@ public partial class Index : IAsyncDisposable
 
     private void OnCoordinatesEdited()
     {
+        CancelLocationLookup();
         if (State.ErrorMessage == WeatherDashboardPageState.InvalidCoordinatesMessage && State.TryNormalizeCoordinates(out _, out _))
             State.SetError(null);
     }
@@ -95,6 +99,7 @@ public partial class Index : IAsyncDisposable
     private async Task OnChange(ChangeEventArgs<string, WeatherStationOption> args)
     {
         if (args.ItemData is null || !args.IsInteracted || State.IsBusy) return;
+        CancelLocationLookup();
         State.SetStationCoordinates(args.ItemData);
         await RefreshData();
     }
@@ -102,6 +107,7 @@ public partial class Index : IAsyncDisposable
     private async Task ChangeMonth(int offset)
     {
         if (State.IsBusy || State.LoadedLatitude is null || State.LoadedLongitude is null) return;
+        CancelLocationLookup();
         var month = State.SelectedMonth.AddMonths(offset);
         if (month > GetToday() || month.Year < Options.Value.EarliestYear) return;
         var (version, token) = BeginLoad();
@@ -130,18 +136,42 @@ public partial class Index : IAsyncDisposable
 
     private async Task UseCurrentLocation()
     {
+        CancelLocationLookup();
+        var version = _locationVersion;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        cancellation.CancelAfter(TimeSpan.FromSeconds(15));
+        _locationCancellation = cancellation;
         State.IsLocating = true;
         State.SetError(null);
         try
         {
-            var position = await Js.InvokeAsync<BrowserLocation>("weatherDashboardLocation.get");
-            if (_lifetime.IsCancellationRequested) return;
+            var position = await Js.InvokeAsync<BrowserLocation>("weatherDashboardLocation.get", cancellation.Token);
+            if (!IsCurrentLocation(version) || cancellation.IsCancellationRequested) return;
             if (position.Error is not null) { State.SetError(position.Error); return; }
             State.ApplyNormalizedCoordinates(position.Latitude.ToString(CultureInfo.InvariantCulture), position.Longitude.ToString(CultureInfo.InvariantCulture));
             await RefreshData();
         }
-        catch (JSException) { State.SetError("Location is unavailable. Enter coordinates or choose a station."); }
-        finally { State.IsLocating = false; }
+        catch (OperationCanceledException)
+        {
+            if (IsCurrentLocation(version)) State.SetError("Location lookup timed out. Enter coordinates or choose a station.");
+        }
+        catch (JSException)
+        {
+            if (IsCurrentLocation(version)) State.SetError("Location is unavailable. Enter coordinates or choose a station.");
+        }
+        finally
+        {
+            if (version == _locationVersion) { State.IsLocating = false; _locationCancellation = null; }
+        }
+    }
+
+    private bool IsCurrentLocation(long version) => !_lifetime.IsCancellationRequested && version == _locationVersion;
+    private void CancelLocationLookup()
+    {
+        _locationVersion++;
+        _locationCancellation?.Cancel();
+        _locationCancellation = null;
+        State.IsLocating = false;
     }
 
     private (long, CancellationToken) BeginLoad()
@@ -156,6 +186,7 @@ public partial class Index : IAsyncDisposable
     private DateTime GetToday() => WeatherTime.Today(TimeProvider);
     public ValueTask DisposeAsync()
     {
+        CancelLocationLookup();
         _lifetime.Cancel();
         _loadCancellation?.Dispose();
         _lifetime.Dispose();

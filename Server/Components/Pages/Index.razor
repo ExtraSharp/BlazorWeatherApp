@@ -53,7 +53,7 @@
             </div>
             <div class="filter-help">
                 <p id="coordinate-hint" class="card-subtitle">Latitude −90 to 90, longitude −180 to 180. Decimal points and commas accepted.</p>
-                <button type="button" class="btn btn-outline" @onclick="UseCurrentLocation" disabled="@State.IsBusy">@(State.IsLocating ? "Finding location…" : "Use my location")</button>
+                <button type="button" class="btn btn-outline" @onclick="UseCurrentLocation" disabled="@(State.IsBusy || State.IsLocating)">@(State.IsLocating ? "Finding location…" : "Use my location")</button>
             </div>
         </form>
         <div id="coordinate-error" role="alert">
