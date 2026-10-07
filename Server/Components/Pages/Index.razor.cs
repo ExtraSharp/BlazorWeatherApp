@@ -49,7 +49,11 @@ public partial class Index : IAsyncDisposable
             Logger.LogWarning(exception, "Unable to load stations");
             State.StationErrorMessage = WeatherDashboardPageState.StationsUnavailableMessage;
         }
-        finally { State.IsStationsLoading = false; }
+        finally
+        {
+            State.IsStationsLoading = false;
+            if (!_lifetime.IsCancellationRequested) await InvokeAsync(StateHasChanged);
+        }
     }
 
     private async Task RefreshData()
@@ -69,7 +73,15 @@ public partial class Index : IAsyncDisposable
         await InvokeAsync(StateHasChanged);
         try
         {
-            var snapshot = await DashboardService.GetDashboardAsync(latitude, longitude, month, token);
+            var snapshot = await DashboardService.GetDashboardAsync(latitude, longitude, month, token,
+                (partial, section) => InvokeAsync(() =>
+                {
+                    if (!IsCurrentLoad(version)) return;
+                    State.SetSelectedMonth(month);
+                    State.ApplySnapshot(partial, latitude, longitude);
+                    State.MarkSectionLoaded(section);
+                    StateHasChanged();
+                }));
             if (!IsCurrentLoad(version)) return;
             State.SetSelectedMonth(month);
             State.ApplySnapshot(snapshot, latitude, longitude);
@@ -85,7 +97,7 @@ public partial class Index : IAsyncDisposable
         }
         finally
         {
-            if (IsCurrentLoad(version)) { State.IsRefreshing = false; await InvokeAsync(StateHasChanged); }
+            if (IsCurrentLoad(version)) { State.IsRefreshing = false; State.FinishDashboardLoad(); await InvokeAsync(StateHasChanged); }
         }
     }
 

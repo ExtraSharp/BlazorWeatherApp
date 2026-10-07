@@ -16,32 +16,65 @@ public sealed class WeatherDashboardService(ApiService apiService, WeatherServic
     }
 
     public async Task<WeatherDashboardSnapshot> GetDashboardAsync(string latitude, string longitude,
-        DateTime selectedMonth, CancellationToken cancellationToken = default)
+        DateTime selectedMonth, CancellationToken cancellationToken = default,
+        Func<WeatherDashboardSnapshot, WeatherDashboardSection, Task>? onSectionLoaded = null)
     {
         ApiService.NormalizeCoordinates(latitude, longitude);
-        var currentTask = LoadSection(() => apiService.GetCurrentWeatherData(latitude, longitude, cancellationToken), "current conditions", cancellationToken);
-        var historicalTask = LoadSection<WeatherSeries<DailyWeatherSummary>>(async () => await weatherService.GetWeatherDataForDisplay(latitude, longitude, cancellationToken), "historical comparison", cancellationToken);
-        var chartTask = LoadSection<WeatherSeries<DailyWeatherSummary>>(async () => await weatherService.GetChartDataForDisplay(latitude, longitude, selectedMonth, cancellationToken), "monthly comparison", cancellationToken);
-        var climateTask = LoadSection<WeatherSeries<ClimateMonthSummary>>(async () => await weatherService.GetClimateChartData(latitude, longitude, cancellationToken), "monthly summary", cancellationToken);
-        await Task.WhenAll(currentTask, historicalTask, chartTask, climateTask);
-        var current = await currentTask;
-        var historical = await historicalTask;
-        var chart = await chartTask;
-        var climate = await climateTask;
-        var weather = current.Data?.Weather;
-        return new WeatherDashboardSnapshot
+        var snapshot = new WeatherDashboardSnapshot
         {
-            CurrentWeather = current.Data, HistoricalAverages = CreateHistoricalAverages(historical.Data?.Items ?? []),
-            Temperatures = WeatherService.GroupDayModels(chart.Data?.Items ?? []),
-            HeatMapData = climate.Data?.Items.Count > 0 ? CreateHeatMapData(climate.Data.Items) : null,
-            StationName = current.Data?.Sources.FirstOrDefault(source => source.Id == weather?.SourceId)?.StationName?.Trim() ?? "Selected coordinates",
-            LastUpdated = weather?.TimeStamp,
-            CurrentError = current.Error, HistoricalError = historical.Error, ChartError = chart.Error, ClimateError = climate.Error,
-            HistoricalSources = historical.Data?.Sources ?? [], ChartSources = chart.Data?.Sources ?? [], ClimateSources = climate.Data?.Sources ?? [],
-            HistoricalPartial = historical.Data?.IsPartial ?? false, ChartPartial = chart.Data?.IsPartial ?? false,
-            ClimatePartial = climate.Data?.IsPartial ?? false, ClimatePeriod = weatherService.ClimatePeriod,
-            ChartPeriod = weatherService.ChartPeriod(selectedMonth)
+            ClimatePeriod = weatherService.ClimatePeriod, ChartPeriod = weatherService.ChartPeriod(selectedMonth)
         };
+        using var publication = new SemaphoreSlim(1, 1);
+        async Task Publish(WeatherDashboardSection section, Func<WeatherDashboardSnapshot, WeatherDashboardSnapshot> update)
+        {
+            await publication.WaitAsync(cancellationToken);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                snapshot = update(snapshot);
+                if (onSectionLoaded is not null) await onSectionLoaded(snapshot, section);
+            }
+            finally { publication.Release(); }
+        }
+        async Task Current()
+        {
+            var result = await LoadSection(() => apiService.GetCurrentWeatherData(latitude, longitude, cancellationToken), "current conditions", cancellationToken);
+            var weather = result.Data?.Weather;
+            await Publish(WeatherDashboardSection.Current, value => value with
+            {
+                CurrentWeather = result.Data, CurrentError = result.Error, LastUpdated = weather?.TimeStamp,
+                StationName = result.Data?.Sources.FirstOrDefault(source => source.Id == weather?.SourceId)?.StationName?.Trim() ?? "Selected coordinates"
+            });
+        }
+        async Task Historical()
+        {
+            var result = await LoadSection<WeatherSeries<DailyWeatherSummary>>(async () => await weatherService.GetWeatherDataForDisplay(latitude, longitude, cancellationToken), "historical comparison", cancellationToken);
+            await Publish(WeatherDashboardSection.Historical, value => value with
+            {
+                HistoricalAverages = CreateHistoricalAverages(result.Data?.Items ?? []), HistoricalError = result.Error,
+                HistoricalSources = result.Data?.Sources ?? [], HistoricalPartial = result.Data?.IsPartial ?? false
+            });
+        }
+        async Task Chart()
+        {
+            var result = await LoadSection<WeatherSeries<DailyWeatherSummary>>(async () => await weatherService.GetChartDataForDisplay(latitude, longitude, selectedMonth, cancellationToken), "monthly comparison", cancellationToken);
+            await Publish(WeatherDashboardSection.MonthlyChart, value => value with
+            {
+                Temperatures = WeatherService.GroupDayModels(result.Data?.Items ?? []), ChartError = result.Error,
+                ChartSources = result.Data?.Sources ?? [], ChartPartial = result.Data?.IsPartial ?? false
+            });
+        }
+        async Task Climate()
+        {
+            var result = await LoadSection<WeatherSeries<ClimateMonthSummary>>(async () => await weatherService.GetClimateChartData(latitude, longitude, cancellationToken), "monthly summary", cancellationToken);
+            await Publish(WeatherDashboardSection.Climate, value => value with
+            {
+                HeatMapData = result.Data?.Items.Count > 0 ? CreateHeatMapData(result.Data.Items) : null, ClimateError = result.Error,
+                ClimateSources = result.Data?.Sources ?? [], ClimatePartial = result.Data?.IsPartial ?? false
+            });
+        }
+        await Task.WhenAll(Current(), Historical(), Chart(), Climate());
+        return snapshot;
     }
 
     public Task<WeatherSeries<DailyWeatherSummary>> GetMonthlyChartAsync(string latitude, string longitude,

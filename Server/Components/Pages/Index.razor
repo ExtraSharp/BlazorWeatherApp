@@ -63,39 +63,39 @@
         <p class="load-status" role="status">@(State.IsRefreshing ? "Loading weather for the selected coordinates…" : string.Empty)</p>
     </section>
 
-    <section class="section-grid" aria-label="Current and historical weather" aria-busy="@State.IsRefreshing">
-        <div class="card">
+    <section class="section-grid" aria-label="Current and historical weather">
+        <div class="card" aria-busy="@State.IsCurrentLoading.ToString().ToLowerInvariant()">
             <h2>Current Weather</h2>
-            <CurrentWeather CurrentWeatherData="State.Snapshot?.CurrentWeather" IsLoading="@(State.IsRefreshing && State.Snapshot is null)"
+            <CurrentWeather CurrentWeatherData="State.Snapshot?.CurrentWeather" IsLoading="@State.IsCurrentLoading"
                             ErrorMessage="@(State.Snapshot?.CurrentError ?? (State.Snapshot is null ? State.ErrorMessage : null))" />
         </div>
-        <div class="card">
+        <div class="card" aria-busy="@State.IsHistoricalLoading.ToString().ToLowerInvariant()">
             <h2>Historical comparison for @TodayLabel</h2>
-            <HistoricalAverages Data="State.Snapshot?.HistoricalAverages" IsLoading="@(State.IsRefreshing && State.Snapshot is null)"
+            <HistoricalAverages Data="State.Snapshot?.HistoricalAverages" IsLoading="@State.IsHistoricalLoading"
                                 ErrorMessage="@(State.Snapshot?.HistoricalError ?? (State.Snapshot is null ? State.ErrorMessage : null))" />
             @if (IsLeapDay) { <p class="data-note">28 February is used in non-leap years.</p> }
-            <SourceNote Sources="@(State.Snapshot?.HistoricalSources ?? [])" IsPartial="@(State.Snapshot?.HistoricalPartial ?? false)" />
+            @if (!State.IsHistoricalLoading) { <SourceNote Sources="@(State.Snapshot?.HistoricalSources ?? [])" IsPartial="@(State.Snapshot?.HistoricalPartial ?? false)" /> }
         </div>
     </section>
 
-    <section class="card chart-card" aria-labelledby="climate-heading" aria-busy="@State.IsRefreshing">
+    <section class="card chart-card" aria-labelledby="climate-heading" aria-busy="@State.IsClimateLoading.ToString().ToLowerInvariant()">
         <div class="card-header">
             <div>
                 <h2 id="climate-heading">Monthly weather summary</h2>
-                <p class="card-subtitle">@(State.Snapshot?.ClimatePeriod ?? $"{GetToday().Year - Options.Value.ClimateYears}–{GetToday().Year - 1} · {Options.Value.ClimateYears} complete years")</p>
+                <p class="card-subtitle">@WeatherService.ClimatePeriod</p>
             </div>
         </div>
         <div class="chart-body">
-            @if (State.IsRefreshing && State.Snapshot is null) { <p class="chart-loading">Loading monthly summary…</p> }
+            @if (State.IsClimateLoading) { <p class="chart-loading" role="status">Loading monthly summary…</p> }
             else if (State.Snapshot?.ClimateError is not null) { <p class="chart-error" role="status">@State.Snapshot.ClimateError</p> }
             else if (State.Snapshot?.HeatMapData is null) { <p class="empty-state">No monthly observations are available for this location. Try another station.</p> }
             else { <HeatMap HeatMapData="State.Snapshot.HeatMapData" /> }
         </div>
         <p class="data-note">Available observations; this period is a recent summary, not a 30-year climate normal. Missing values appear as n/a. Records refer to this sample.</p>
-        <SourceNote Sources="@(State.Snapshot?.ClimateSources ?? [])" IsPartial="@(State.Snapshot?.ClimatePartial ?? false)" />
+        @if (!State.IsClimateLoading) { <SourceNote Sources="@(State.Snapshot?.ClimateSources ?? [])" IsPartial="@(State.Snapshot?.ClimatePartial ?? false)" /> }
     </section>
 
-    <section class="card chart-card" aria-labelledby="chart-heading" aria-busy="@(State.IsRefreshing || State.IsMonthNavigationLoading)">
+    <section class="card chart-card" aria-labelledby="chart-heading" aria-busy="@((State.IsChartLoading || State.IsMonthNavigationLoading).ToString().ToLowerInvariant())">
         <div class="card-header">
             <div>
                 <h2 id="chart-heading">Mean temperatures and precipitation</h2>
@@ -107,12 +107,12 @@
             </nav>
         </div>
         <div class="chart-body">
-            @if (State.IsMonthNavigationLoading || (State.IsRefreshing && State.Snapshot is null)) { <p class="chart-loading" role="status">Loading monthly comparison…</p> }
+            @if (State.IsMonthNavigationLoading || State.IsChartLoading) { <p class="chart-loading" role="status">Loading monthly comparison…</p> }
             else if (State.ChartErrorMessage is not null) { <p class="chart-error" role="status">@State.ChartErrorMessage</p> }
             else if (State.Temperatures.Count == 0) { <p class="empty-state">No monthly comparison is available for this location. Try another month or station.</p> }
             else { <WeatherChart Temperatures="State.Temperatures" /> }
         </div>
         <p class="data-note">Each day averages the available observations in completed months from the comparison period.</p>
-        <SourceNote Sources="State.ChartSources" IsPartial="State.ChartPartial" />
+        @if (!State.IsChartLoading && !State.IsMonthNavigationLoading) { <SourceNote Sources="State.ChartSources" IsPartial="State.ChartPartial" /> }
     </section>
 </div>

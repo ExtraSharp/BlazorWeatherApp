@@ -24,6 +24,10 @@ internal sealed class WeatherDashboardPageState
     public bool IsStationsLoading { get; set; }
     public bool IsMonthNavigationLoading { get; set; }
     public bool IsLocating { get; set; }
+    public bool IsCurrentLoading { get; private set; } = true;
+    public bool IsHistoricalLoading { get; private set; } = true;
+    public bool IsClimateLoading { get; private set; } = true;
+    public bool IsChartLoading { get; private set; } = true;
     public bool IsBusy => IsRefreshing || IsMonthNavigationLoading;
     public string StationDisplayName => Snapshot?.StationName ?? "Selected coordinates";
     public string LastUpdatedTime => WeatherTime.FormatUpdated(Snapshot?.LastUpdated);
@@ -45,7 +49,22 @@ internal sealed class WeatherDashboardPageState
         station.Latitude.ToString("0.00", CultureInfo.InvariantCulture), station.Longitude.ToString("0.00", CultureInfo.InvariantCulture));
     public void SetSelectedMonth(DateTime date) => SelectedMonth = new(date.Year, date.Month, 1);
     public bool CanGoNext(DateTime today) => SelectedMonth < new DateTime(today.Year, today.Month, 1);
-    public void PrepareForDashboardLoad() { ErrorMessage = null; }
+    public void PrepareForDashboardLoad()
+    {
+        ErrorMessage = null;
+        IsCurrentLoading = IsHistoricalLoading = IsClimateLoading = IsChartLoading = true;
+    }
+    public void MarkSectionLoaded(WeatherDashboardSection section)
+    {
+        switch (section)
+        {
+            case WeatherDashboardSection.Current: IsCurrentLoading = false; break;
+            case WeatherDashboardSection.Historical: IsHistoricalLoading = false; break;
+            case WeatherDashboardSection.Climate: IsClimateLoading = false; break;
+            case WeatherDashboardSection.MonthlyChart: IsChartLoading = false; break;
+        }
+    }
+    public void FinishDashboardLoad() => IsCurrentLoading = IsHistoricalLoading = IsClimateLoading = IsChartLoading = false;
     public void ApplyNormalizedCoordinates(string latitude, string longitude) { Latitude = latitude; Longitude = longitude; }
     public bool TryNormalizeCoordinates(out string latitude, out string longitude)
     {

@@ -45,10 +45,12 @@ internal sealed class WeatherTestEnvironment : IDisposable
         public ConcurrentBag<Uri> Requests { get; } = [];
         public Func<Uri, HttpResponseMessage>? Response { get; set; }
         public int DelayMilliseconds { get; set; }
+        public Func<Uri, CancellationToken, Task>? BeforeResponse { get; set; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             var uri = request.RequestUri!;
             Requests.Add(uri);
+            if (BeforeResponse is not null) await BeforeResponse(uri, token);
             if (DelayMilliseconds > 0) await Task.Delay(DelayMilliseconds, token);
             if (Response is not null) return Response(uri);
             var sources = new[] { new Source { Id = 1, StationId = "1", StationName = "DRESDEN", ObservationType = "synop", Latitude = 51.04, Longitude = 13.74 } };

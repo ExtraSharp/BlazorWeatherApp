@@ -1,6 +1,8 @@
 namespace Server.Models;
 
-public sealed class WeatherDashboardSnapshot
+public enum WeatherDashboardSection { Current, Historical, MonthlyChart, Climate }
+
+public sealed record WeatherDashboardSnapshot
 {
     public WeatherResponseModel? CurrentWeather { get; init; }
     public HistoricalWeatherSummary? HistoricalAverages { get; init; }
