@@ -15,11 +15,6 @@ public sealed class ApiService(HttpClient httpClient, WeatherCache cache, Bright
             cacheDuration: response => response.Weather is null ? TimeSpan.FromSeconds(_options.NegativeCacheSeconds) : TimeSpan.FromMinutes(_options.CurrentWeatherCacheMinutes));
     }
 
-    public Task<MultipleWeatherResponseModel?> GetHistoricalWeatherData(string date, string latitude, string longitude,
-        CancellationToken cancellationToken = default) =>
-        GetWeatherRangeData(date, DateTime.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture)
-            .AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), latitude, longitude, cancellationToken);
-
     // Only current conditions and the small station list are cached here. WeatherService caches processed ranges.
     public Task<MultipleWeatherResponseModel?> GetWeatherRangeData(string date, string lastDate,
         string latitude, string longitude, CancellationToken cancellationToken = default)
@@ -31,15 +26,25 @@ public sealed class ApiService(HttpClient httpClient, WeatherCache cache, Bright
         return FetchAsync<MultipleWeatherResponseModel>("weather", query, cancellationToken);
     }
 
-    public Task<MultipleWeatherResponseModel?> GetAllWeatherStations(CancellationToken cancellationToken = default) =>
-        cache.GetOrCreateAsync("stations:all", TimeSpan.FromHours(_options.StationCacheHours), token =>
-            FetchAsync<MultipleWeatherResponseModel>("sources", new Dictionary<string, string?>
+    public async Task<IReadOnlyList<WeatherStationOption>> GetStationOptionsAsync(CancellationToken cancellationToken = default) =>
+        await cache.GetOrCreateAsync<IReadOnlyList<WeatherStationOption>>("stations:picker", TimeSpan.FromHours(_options.StationCacheHours), async token =>
+        {
+            var response = await FetchAsync<MultipleWeatherResponseModel>("sources", new Dictionary<string, string?>
             {
                 ["lat"] = _options.StationSearchLatitude.ToString(CultureInfo.InvariantCulture),
                 ["lon"] = _options.StationSearchLongitude.ToString(CultureInfo.InvariantCulture),
                 ["max_dist"] = _options.StationSearchRadiusMetres.ToString(CultureInfo.InvariantCulture)
-            }, token), response => 1 + response.Sources.Length, cancellationToken,
-            response => response.Sources.Length > 0);
+            }, token);
+            return (response?.Sources ?? []).Where(station => !string.IsNullOrWhiteSpace(station.StationId) &&
+                    string.Equals(station.ObservationType, "synop", StringComparison.OrdinalIgnoreCase))
+                .Select(station => new WeatherStationOption
+                {
+                    Id = station.StationId!, Text = WeatherDashboardService.NormalizeStationName(station.StationName),
+                    Latitude = station.Latitude, Longitude = station.Longitude
+                }).DistinctBy(station => station.Id)
+                .OrderBy(station => station.Text, StringComparer.Create(WeatherTime.Culture, false)).ToArray();
+        }, stations => 1 + stations.Count, cancellationToken,
+            cacheDuration: stations => stations.Count == 0 ? TimeSpan.FromSeconds(_options.NegativeCacheSeconds) : TimeSpan.FromHours(_options.StationCacheHours)) ?? [];
 
     private static Dictionary<string, string?> Coordinates(string lat, string lon) => new()
     {

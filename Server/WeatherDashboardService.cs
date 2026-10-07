@@ -3,17 +3,8 @@ namespace Server;
 public sealed class WeatherDashboardService(ApiService apiService, WeatherService weatherService,
     TimeProvider timeProvider, ILogger<WeatherDashboardService> logger)
 {
-    public async Task<IReadOnlyList<WeatherStationOption>> GetStationOptionsAsync(CancellationToken cancellationToken = default)
-    {
-        var response = await apiService.GetAllWeatherStations(cancellationToken);
-        return (response?.Sources ?? []).Where(station => !string.IsNullOrWhiteSpace(station.StationId) &&
-                string.Equals(station.ObservationType, "synop", StringComparison.OrdinalIgnoreCase))
-            .Select(station => new WeatherStationOption
-            {
-                Id = station.StationId!, Text = NormalizeStationName(station.StationName),
-                Latitude = station.Latitude, Longitude = station.Longitude
-            }).DistinctBy(station => station.Id).OrderBy(station => station.Text, StringComparer.Ordinal).ToList();
-    }
+    public Task<IReadOnlyList<WeatherStationOption>> GetStationOptionsAsync(CancellationToken cancellationToken = default) =>
+        apiService.GetStationOptionsAsync(cancellationToken);
 
     public async Task<WeatherDashboardSnapshot> GetDashboardAsync(string latitude, string longitude,
         DateTime selectedMonth, CancellationToken cancellationToken = default,
