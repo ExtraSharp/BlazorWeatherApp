@@ -16,6 +16,7 @@ internal sealed class WeatherApplicationFactory(Dictionary<string, string?>? set
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseStaticWebAssets();
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings ?? []));
         builder.ConfigureTestServices(services =>
         {
