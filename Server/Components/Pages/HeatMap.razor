@@ -19,7 +19,7 @@
                         {
                             <div class="climate-measure-row">
                                 <dt>@measure.Name</dt>
-                                <dd>@Number(Value(SelectedMonth, measure.Row)) <span class="measure-unit">@measure.Unit</span></dd>
+                                <dd>@WeatherFormatting.Measurement(Value(SelectedMonth, measure.Row), measure.Unit)</dd>
                             </div>
                         }
                     </dl>
@@ -67,6 +67,7 @@
     <details class="source-note climate-method">
         <summary>How to read the summary</summary>
         <p>Monthly highs and lows average each year's monthly extremes. Record highs and lows are the extremes across the full sample.</p>
+        <p>Rain and sunshine average fully observed months. Year totals sum those monthly averages and are omitted if any month lacks a complete sample.</p>
         <p>In the comparison table, deeper tints show larger temperature magnitudes or monthly totals. Year uses a neutral background because it summarizes the whole year.</p>
     </details>
 </div>

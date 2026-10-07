@@ -79,7 +79,7 @@
             <thead><tr><th scope="col">Day</th><th scope="col">Maximum (°C)</th><th scope="col">Mean (°C)</th><th scope="col">Minimum (°C)</th><th scope="col">Precipitation (mm)</th></tr></thead>
             <tbody>@foreach (var day in Temperatures)
             {
-                <tr><th scope="row">@day.X</th><td>@day.High.ToString("F1", WeatherTime.Culture)</td><td>@day.Mean.ToString("F1", WeatherTime.Culture)</td><td>@day.Low.ToString("F1", WeatherTime.Culture)</td><td>@(day.Precipitation?.ToString("F1", WeatherTime.Culture) ?? "n/a")</td></tr>
+                <tr><th scope="row">@day.X</th><td>@WeatherFormatting.Number(day.High)</td><td>@WeatherFormatting.Number(day.Mean)</td><td>@WeatherFormatting.Number(day.Low)</td><td>@WeatherFormatting.Number(day.Precipitation)</td></tr>
             }</tbody>
         </table>
     </div>

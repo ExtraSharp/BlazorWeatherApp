@@ -28,7 +28,8 @@ public sealed class WeatherRegressionTests
         var day = Assert.Single(WeatherService.CreateDayModels([Reading(6, 20, 1, 60), Reading(12, null, 3, 30), Reading(18, 30, 2, 90)]));
         Assert.Equal(20, day.MinTemp); Assert.Equal(30, day.MaxTemp); Assert.Equal(25, day.MeanTemp);
         Assert.Equal(6, day.Precipitation); Assert.Equal(3, day.SunshineHours);
-        Assert.Empty(WeatherService.CreateDayModels([Reading(6, null, 1, 60)]));
+        var rainOnly = Assert.Single(WeatherService.CreateDayModels([Reading(6, null, 1, 60)]));
+        Assert.Null(rainOnly.MeanTemp); Assert.Equal(1, rainOnly.Precipitation);
         var missing = Assert.Single(WeatherService.CreateDayModels([Reading(6, 20, null, null)]));
         Assert.Null(missing.Precipitation); Assert.Null(missing.SunshineHours);
     }

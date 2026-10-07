@@ -70,7 +70,8 @@ public sealed class WeatherDashboardService(ApiService apiService, WeatherServic
             await Publish(WeatherDashboardSection.Climate, value => value with
             {
                 HeatMapData = result.Data?.Items.Count > 0 ? CreateHeatMapData(result.Data.Items) : null, ClimateError = result.Error,
-                ClimateSources = result.Data?.Sources ?? [], ClimatePartial = result.Data?.IsPartial ?? false
+                ClimateSources = result.Data?.Sources ?? [], ClimatePartial = result.Data?.IsPartial ?? false,
+                ClimateMonths = result.Data?.Items ?? []
             });
         }
         await Task.WhenAll(Current(), Historical(), Chart(), Climate());
@@ -98,11 +99,12 @@ public sealed class WeatherDashboardService(ApiService apiService, WeatherServic
     internal static HistoricalWeatherSummary? CreateHistoricalAverages(IReadOnlyList<DailyWeatherSummary> days)
     {
         if (days.Count == 0) return null;
-        var high = days.MaxBy(day => day.MaxTemp)!;
-        var low = days.MinBy(day => day.MinTemp)!;
-        return new(days.Average(day => day.MaxTemp), days.Average(day => day.MinTemp), days.Average(day => day.MeanTemp),
-            WeatherService.AverageKnown(days.Select(day => day.Precipitation)), WeatherService.AverageKnown(days.Select(day => day.SunshineHours)),
-            high.MaxTemp, high.Date.Year, low.MinTemp, low.Date.Year, days.Count, days.Min(day => day.Date.Year), days.Max(day => day.Date.Year));
+        var high = days.Where(day => day.MaxTemp.HasValue).MaxBy(day => day.MaxTemp);
+        var low = days.Where(day => day.MinTemp.HasValue).MinBy(day => day.MinTemp);
+        return new(WeatherService.AverageKnown(days.Select(day => day.MaxTemp)), WeatherService.AverageKnown(days.Select(day => day.MinTemp)), WeatherService.AverageKnown(days.Select(day => day.MeanTemp)),
+            WeatherService.AverageKnown(days.Where(day => day.CompletePrecipitation).Select(day => day.Precipitation)),
+            WeatherService.AverageKnown(days.Where(day => day.CompleteSunshine).Select(day => day.SunshineHours)),
+            high?.MaxTemp, high?.Date.Year, low?.MinTemp, low?.Date.Year, days.Count, days.Min(day => day.Date.Year), days.Max(day => day.Date.Year));
     }
 
     internal static double?[,] CreateHeatMapData(IReadOnlyList<ClimateMonthSummary> months)

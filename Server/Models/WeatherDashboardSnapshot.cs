@@ -16,6 +16,7 @@ public sealed record WeatherDashboardSnapshot
     public string? ChartError { get; init; }
     public IReadOnlyList<string> HistoricalSources { get; init; } = [];
     public IReadOnlyList<string> ClimateSources { get; init; } = [];
+    public IReadOnlyList<ClimateMonthSummary> ClimateMonths { get; init; } = [];
     public IReadOnlyList<string> ChartSources { get; init; } = [];
     public bool HistoricalPartial { get; init; }
     public bool ClimatePartial { get; init; }

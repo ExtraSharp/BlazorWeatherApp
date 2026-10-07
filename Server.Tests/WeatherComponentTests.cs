@@ -10,6 +10,28 @@ namespace Server.Tests;
 public sealed class WeatherComponentTests
 {
     [Fact]
+    public void MissingCurrentMeasurements_ShowNaWithoutUnits()
+    {
+        using var context = new BunitContext();
+        var component = context.Render<CurrentWeather>(parameters => parameters.Add(p => p.CurrentWeatherData,
+            new WeatherResponseModel { Weather = new() }));
+        Assert.Equal("n/a", component.Find(".temp-value").TextContent);
+        Assert.All(component.FindAll("dd"), element => Assert.Equal("n/a", element.TextContent));
+    }
+
+    [Fact]
+    public void ClimateCoverage_ExposesSamplesAndWarnsAboutIncompleteObservations()
+    {
+        using var context = new BunitContext();
+        var month = new ClimateMonthSummary(7, null, null, null, null, null, null, null, null, null, 1)
+        { ExpectedYears = 5, CompleteSunshineYears = 1, SunshineCoverage = 0.2 };
+        var component = context.Render<ObservationCoverage>(parameters => parameters.Add(p => p.Months, new[] { month }));
+        Assert.Contains("Some observations are missing", component.Find("[role=status]").TextContent);
+        Assert.Contains("1/5", component.Find("tbody").TextContent);
+        Assert.Contains("20.0", component.Find("tbody").TextContent);
+        Assert.Contains("0/5", component.Find("tbody").TextContent);
+    }
+    [Fact]
     public void CurrentWeather_DistinguishesLoadingEmptyAndFailure()
     {
         using var context = new BunitContext();

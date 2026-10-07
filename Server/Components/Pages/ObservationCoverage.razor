@@ -1,0 +1,34 @@
+@if (Months.Count > 0)
+{
+    @if (Months.Any(month => month.IsIncomplete))
+    {
+        <p class="data-note" role="status">Some observations are missing. Rain and sunshine totals average complete months only; n/a means no complete sample.</p>
+    }
+    <details class="source-note">
+        <summary>Observation coverage</summary>
+        <p>Percentages show known hourly observations across the requested calendar period. Temperature averages use available readings. Rain and sunshine totals require every hourly interval in a year-month, including 23-hour and 25-hour clock-change days.</p>
+        <div class="heatmap-wrapper" tabindex="0" role="region" aria-label="Monthly observation coverage">
+            <table class="data-table coverage-table">
+                <caption class="visually-hidden">Observed years, complete months used for totals, and hourly coverage by measure</caption>
+                <thead><tr><th scope="col">Month</th><th scope="col">Observed years</th><th scope="col">Complete rain months</th><th scope="col">Complete sunshine months</th><th scope="col">Temperature hours</th><th scope="col">Rain hours</th><th scope="col">Sunshine hours</th></tr></thead>
+                <tbody>
+                    @foreach (var month in Months)
+                    {
+                        <tr>
+                            <th scope="row">@WeatherTime.Culture.DateTimeFormat.GetAbbreviatedMonthName(month.Month)</th>
+                            <td>@month.SampleCount/@month.ExpectedYears</td>
+                            <td>@month.CompletePrecipitationYears/@month.ExpectedYears</td>
+                            <td>@month.CompleteSunshineYears/@month.ExpectedYears</td>
+                            <td>@month.TemperatureCoverage.ToString("P1", WeatherTime.Culture)</td>
+                            <td>@month.PrecipitationCoverage.ToString("P1", WeatherTime.Culture)</td>
+                            <td>@month.SunshineCoverage.ToString("P1", WeatherTime.Culture)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </details>
+}
+@code {
+    [Parameter] public IReadOnlyList<ClimateMonthSummary> Months { get; set; } = [];
+}

@@ -13,19 +13,19 @@ else if (Data is null)
 else
 {
     <dl class="metric-list historical-metrics">
-        <div class="metric-row"><dt class="metric-label">Mean Daily Maximum</dt><dd class="metric-value">@Number(Data.MaxTemp) °C</dd></div>
-        <div class="metric-row"><dt class="metric-label">Daily Mean</dt><dd class="metric-value">@Number(Data.MeanTemp) °C</dd></div>
-        <div class="metric-row"><dt class="metric-label">Mean Daily Minimum</dt><dd class="metric-value">@Number(Data.MinTemp) °C</dd></div>
-        <div class="metric-row"><dt class="metric-label">Precipitation</dt><dd class="metric-value">@Number(Data.Precipitation) mm</dd></div>
-        <div class="metric-row"><dt class="metric-label">Sunshine Hours</dt><dd class="metric-value">@Number(Data.SunshineHours) hours</dd></div>
-        <div class="metric-row"><dt class="metric-label">Record High</dt><dd class="metric-value">@Number(Data.RecordHigh) °C (@Data.RecordHighYear)</dd></div>
-        <div class="metric-row"><dt class="metric-label">Record Low</dt><dd class="metric-value">@Number(Data.RecordLow) °C (@Data.RecordLowYear)</dd></div>
+        <div class="metric-row"><dt class="metric-label">Mean Daily Maximum</dt><dd class="metric-value">@WeatherFormatting.Measurement(Data.MaxTemp, "°C")</dd></div>
+        <div class="metric-row"><dt class="metric-label">Daily Mean</dt><dd class="metric-value">@WeatherFormatting.Measurement(Data.MeanTemp, "°C")</dd></div>
+        <div class="metric-row"><dt class="metric-label">Mean Daily Minimum</dt><dd class="metric-value">@WeatherFormatting.Measurement(Data.MinTemp, "°C")</dd></div>
+        <div class="metric-row"><dt class="metric-label">Precipitation</dt><dd class="metric-value">@WeatherFormatting.Measurement(Data.Precipitation, "mm")</dd></div>
+        <div class="metric-row"><dt class="metric-label">Sunshine Hours</dt><dd class="metric-value">@WeatherFormatting.Measurement(Data.SunshineHours, "hours")</dd></div>
+        <div class="metric-row"><dt class="metric-label">Record High</dt><dd class="metric-value">@WeatherFormatting.Record(Data.RecordHigh, Data.RecordHighYear)</dd></div>
+        <div class="metric-row"><dt class="metric-label">Record Low</dt><dd class="metric-value">@WeatherFormatting.Record(Data.RecordLow, Data.RecordLowYear)</dd></div>
     </dl>
     <p class="data-note">@Data.SampleCount available years · @Data.FirstYear–@Data.LastYear. Records refer to this sample.</p>
+    <p class="data-note">Rain and sunshine averages use complete days only.</p>
 }
 @code {
     [Parameter] public HistoricalWeatherSummary? Data { get; set; }
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public string? ErrorMessage { get; set; }
-    private static string Number(double? value) => value?.ToString("F1", WeatherTime.Culture) ?? "n/a";
 }

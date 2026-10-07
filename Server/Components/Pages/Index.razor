@@ -91,7 +91,8 @@
             else if (State.Snapshot?.HeatMapData is null) { <p class="empty-state">No monthly observations are available for this location. Try another station.</p> }
             else { <HeatMap HeatMapData="State.Snapshot.HeatMapData" /> }
         </div>
-        <p class="data-note">Available observations; this period is a recent summary, not a 30-year climate normal. Missing values appear as n/a. Records refer to this sample.</p>
+        <p class="data-note">This recent summary is not a 30-year climate normal. Temperature statistics use available observations. Totals average complete months; records refer to this sample.</p>
+        @if (!State.IsClimateLoading) { <ObservationCoverage Months="@(State.Snapshot?.ClimateMonths ?? [])" /> }
         @if (!State.IsClimateLoading) { <SourceNote Sources="@(State.Snapshot?.ClimateSources ?? [])" IsPartial="@(State.Snapshot?.ClimatePartial ?? false)" /> }
     </section>
 
