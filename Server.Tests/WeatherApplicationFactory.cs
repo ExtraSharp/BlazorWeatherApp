@@ -4,19 +4,24 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Server.Tests;
 
-internal sealed class WeatherApplicationFactory(Dictionary<string, string?>? settings = null) : WebApplicationFactory<Program>
+internal sealed class WeatherApplicationFactory(Dictionary<string, string?>? settings = null, bool stubUpstream = true) : WebApplicationFactory<Program>
 {
     public WeatherTestEnvironment.TestHandler Upstream { get; } = new();
+    public TestLogProvider Logs { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings ?? []));
-        builder.ConfigureTestServices(services => services.AddHttpClient<ApiService>()
-            .ConfigurePrimaryHttpMessageHandler(() => Upstream));
+        builder.ConfigureTestServices(services =>
+        {
+            if (stubUpstream) services.AddHttpClient<ApiService>().ConfigurePrimaryHttpMessageHandler(() => Upstream);
+            services.AddLogging(logging => logging.AddProvider(Logs));
+        });
     }
 
     public Task<Microsoft.AspNetCore.Http.HttpContext> SendAsync(string clientIp, string proxyIp = "127.0.0.1",
@@ -28,4 +33,18 @@ internal sealed class WeatherApplicationFactory(Dictionary<string, string?>? set
         context.Request.Headers["X-Forwarded-For"] = clientIp;
         context.Request.Headers["X-Forwarded-Proto"] = https ? "https" : "http";
     });
+}
+
+internal sealed class TestLogProvider : Microsoft.Extensions.Logging.ILoggerProvider
+{
+    public System.Collections.Concurrent.ConcurrentBag<string> Messages { get; } = [];
+    public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => new CaptureLogger(Messages);
+    public void Dispose() { }
+    private sealed class CaptureLogger(System.Collections.Concurrent.ConcurrentBag<string> messages) : Microsoft.Extensions.Logging.ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel level) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel level, Microsoft.Extensions.Logging.EventId id,
+            TState state, Exception? exception, Func<TState, Exception?, string> formatter) => messages.Add(formatter(state, exception));
+    }
 }

@@ -3,6 +3,7 @@ using System.Net;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Http.Resilience;
+using Polly;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
@@ -45,17 +46,18 @@ var brightSkyClient = builder.Services.AddHttpClient<ApiService>((services, clie
     var settings = services.GetRequiredService<IOptions<BrightSkyOptions>>().Value;
     client.BaseAddress = new Uri(settings.BaseUrl);
     client.Timeout = Timeout.InfiniteTimeSpan;
-});
-brightSkyClient.AddStandardResilienceHandler(settings =>
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All })
+  .RemoveAllLoggers(); // Default HTTP logs include the coordinate-bearing query string.
+brightSkyClient.AddResilienceHandler("weather", (pipeline, context) =>
 {
-    var weatherOptions = builder.Configuration.GetSection(BrightSkyOptions.SectionName).Get<BrightSkyOptions>() ?? new();
-    settings.RateLimiter.DefaultRateLimiterOptions.PermitLimit = weatherOptions.MaxConcurrentRequests;
-    settings.RateLimiter.DefaultRateLimiterOptions.QueueLimit = 128;
-    settings.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(weatherOptions.RequestTimeoutSeconds);
-    settings.AttemptTimeout.Timeout = TimeSpan.FromSeconds(Math.Min(10, weatherOptions.RequestTimeoutSeconds));
-    settings.Retry.MaxRetryAttempts = 2;
-    settings.Retry.UseJitter = true;
-    settings.Retry.DisableForUnsafeHttpMethods();
+    var weatherOptions = context.ServiceProvider.GetRequiredService<IOptions<BrightSkyOptions>>().Value;
+    var retry = new HttpRetryStrategyOptions { MaxRetryAttempts = 2, UseJitter = true };
+    retry.DisableForUnsafeHttpMethods();
+    // The outer BrightSkyFetchGate bounds queueing, retries, and response-body processing.
+    pipeline.AddTimeout(TimeSpan.FromSeconds(weatherOptions.RequestTimeoutSeconds))
+        .AddRetry(retry)
+        .AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions())
+        .AddTimeout(TimeSpan.FromSeconds(Math.Min(10, weatherOptions.RequestTimeoutSeconds)));
 });
 brightSkyClient.AddHttpMessageHandler<BrightSkyRequestHandler>();
 builder.Services.AddScoped<WeatherService>();
@@ -92,7 +94,8 @@ app.Use(async (context, next) =>
     context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     context.Response.Headers["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=()";
     // Syncfusion needs inline styles and dynamic script compilation; keep all scripts local.
-    context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+    var websocketOrigin = $"{(context.Request.IsHttps ? "wss" : "ws")}://{context.Request.Host.ToUriComponent()}";
+    context.Response.Headers["Content-Security-Policy"] = $"default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' {websocketOrigin}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
     await next();
 });
 app.UseHttpsRedirection();

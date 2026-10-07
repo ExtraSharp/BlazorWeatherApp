@@ -72,12 +72,13 @@ public sealed class ApiService(HttpClient httpClient, WeatherCache cache, Bright
         }
         catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.NotFound)
         {
-            logger.LogInformation("No Bright Sky observations for {RequestUri}", uri);
+            logger.LogInformation("No Bright Sky observations for endpoint {Endpoint}", path);
             return default;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
         {
-            logger.LogWarning(exception, "Bright Sky request failed: {RequestUri}", uri);
+            logger.LogWarning("Bright Sky endpoint {Endpoint} failed ({ErrorType}, HTTP {StatusCode})", path,
+                exception.GetType().Name, (exception as HttpRequestException)?.StatusCode);
             throw;
         }
     }
