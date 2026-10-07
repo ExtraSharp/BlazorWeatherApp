@@ -8,17 +8,17 @@ namespace Server.Tests;
 public sealed class WeatherRegressionTests
 {
     [Theory]
-    [InlineData("rain", "rainy")]
-    [InlineData("fog", "fog")]
-    [InlineData("wind", "wind")]
-    [InlineData("sleet", "sleet")]
-    [InlineData("snow", "snow")]
-    [InlineData("hail", "hail")]
-    [InlineData("clear-day", "sunny")]
-    [InlineData("partly-cloudy-night", "cloudy-night")]
-    [InlineData("unrecognised", "unknown")]
-    [InlineData(null, "unknown")]
-    public void Icons_MapConditionsToAssets(string? input, string expected) => Assert.Equal(expected, WeatherDashboardService.MapIcon(input));
+    [InlineData("rain", "rainy.png")]
+    [InlineData("fog", "fog.svg")]
+    [InlineData("wind", "wind.svg")]
+    [InlineData("sleet", "sleet.svg")]
+    [InlineData("snow", "snow.svg")]
+    [InlineData("hail", "hail.svg")]
+    [InlineData("clear-day", "sunny.png")]
+    [InlineData("partly-cloudy-night", "cloudy-night.png")]
+    [InlineData("unrecognised", "unknown.svg")]
+    [InlineData(null, "unknown.svg")]
+    public void Icons_MapConditionsToAssets(string? input, string expected) => Assert.Equal(expected, WeatherIcons.Map(input).FileName);
 
     [Fact]
     public void DailyMeans_IgnoreNullTemperatureWithoutLosingOtherMeasurements()

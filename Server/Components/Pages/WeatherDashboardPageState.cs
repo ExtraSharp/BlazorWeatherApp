@@ -31,7 +31,8 @@ internal sealed class WeatherDashboardPageState
     public bool IsBusy => IsRefreshing || IsMonthNavigationLoading;
     public string StationDisplayName => Snapshot?.StationName ?? "Selected coordinates";
     public string LastUpdatedTime => WeatherTime.FormatUpdated(Snapshot?.LastUpdated);
-    public string SelectedMonthLabel => SelectedMonth.ToString("MMMM yyyy", WeatherTime.Culture);
+    public string SelectedMonthLabel => SelectedMonth.ToString("MMMM", WeatherTime.Culture);
+    public string CoordinateDescription => ErrorMessage == InvalidCoordinatesMessage ? "coordinate-hint coordinate-validation" : "coordinate-hint";
     public string? SelectedStationId => TryNormalizeCoordinates(out var lat, out var lon)
         ? StationData.FirstOrDefault(station => station.Latitude.ToString("0.00", CultureInfo.InvariantCulture) == lat &&
             station.Longitude.ToString("0.00", CultureInfo.InvariantCulture) == lon)?.Id : null;

@@ -10,6 +10,17 @@ namespace Server.Tests;
 public sealed class WeatherComponentTests
 {
     [Fact]
+    public void ClimateMonthPicker_StartsAtTheRequestedMonthAndRetainsUserSelection()
+    {
+        using var context = new BunitContext();
+        var matrix = new double?[13, 9]; matrix[9, 6] = 15;
+        var component = context.Render<HeatMap>(parameters => parameters.Add(p => p.HeatMapData, matrix).Add(p => p.InitialMonth, 9));
+        Assert.StartsWith("15.0", component.Find(".climate-month-measures dd").TextContent);
+        component.Find("#climate-month").Change("12");
+        component.Render(parameters => parameters.Add(p => p.HeatMapData, matrix).Add(p => p.InitialMonth, 9));
+        Assert.Contains("Annual totals", component.Find(".climate-month-measures").TextContent);
+    }
+    [Fact]
     public void MissingCurrentMeasurements_ShowNaWithoutUnits()
     {
         using var context = new BunitContext();

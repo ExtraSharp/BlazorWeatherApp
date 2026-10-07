@@ -127,14 +127,6 @@ public sealed class WeatherDashboardService(ApiService apiService, WeatherServic
         return matrix;
     }
 
-    internal static string MapIcon(string? icon) => icon?.ToLowerInvariant() switch
-    {
-        "clear-day" => "sunny", "partly-cloudy-day" => "partly-cloudy", "partly-cloudy-night" => "cloudy-night",
-        "rain" or "rainy" => "rainy", "clear-night" => "clear-night", "cloudy" => "cloudy",
-        "thunderstorm" => "thunderstorm", "fog" => "fog", "wind" => "wind", "sleet" => "sleet",
-        "snow" => "snow", "hail" => "hail", _ => "unknown"
-    };
-
     internal static string NormalizeStationName(string? name) => string.IsNullOrWhiteSpace(name)
         ? "Unknown station" : WeatherTime.Culture.TextInfo.ToTitleCase(name.Trim().ToLowerInvariant());
     private static double? Round(double? value) => value.HasValue && double.IsFinite(value.Value) ? Math.Round(value.Value, 1) : null;

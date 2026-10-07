@@ -40,7 +40,23 @@ public sealed class IndexComponentTests
         await click;
         Assert.False(manualDisabled);
         Assert.Contains("Enter coordinates", page.Find("#coordinate-error").TextContent);
+        Assert.Equal("coordinate-hint", page.Find("#latitude").GetAttribute("aria-describedby"));
         Assert.DoesNotContain("Finding location", page.Find(".filter-help button").TextContent);
+    }
+
+    [Fact]
+    public void CoordinateValidation_IsAssociatedOnlyWithInvalidFields()
+    {
+        using var env = new WeatherTestEnvironment();
+        using var context = CreateContext(env);
+        var page = context.Render<Page>();
+        page.WaitForAssertion(() => Assert.False(page.Find("button[type=submit]").HasAttribute("disabled")));
+        Assert.Contains("October ·", page.Markup);
+        Assert.DoesNotContain("October 2026 ·", page.Markup);
+        page.Find("#latitude").Input("91");
+        page.Find("form").Submit();
+        Assert.Equal("coordinate-hint coordinate-validation", page.Find("#latitude").GetAttribute("aria-describedby"));
+        Assert.Contains("latitude from -90", page.Find("#coordinate-validation").TextContent);
     }
 
     [Fact]

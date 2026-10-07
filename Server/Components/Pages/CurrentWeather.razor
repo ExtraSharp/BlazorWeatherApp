@@ -14,7 +14,7 @@ else
 {
     <div class="current-weather">
         <div class="current-temp">
-            <img src="@IconPath(weather.Icon)" alt="@IconDescription(weather.Icon)" class="weather-icon" width="72" height="72" />
+            <img src="@($"/images/{WeatherIcons.Map(weather.Icon).FileName}")" alt="@WeatherIcons.Map(weather.Icon).Description" class="weather-icon" width="72" height="72" />
             <span class="temp-value">@WeatherFormatting.Measurement(weather.Temperature, "°C")</span>
         </div>
         <dl class="metric-list">
@@ -28,10 +28,4 @@ else
     [Parameter] public WeatherResponseModel? CurrentWeatherData { get; set; }
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public string? ErrorMessage { get; set; }
-    private static string IconPath(string? icon)
-    {
-        var name = WeatherDashboardService.MapIcon(icon);
-        return $"/images/{name}.{(name is "fog" or "wind" or "sleet" or "snow" or "hail" or "unknown" ? "svg" : "png")}";
-    }
-    private static string IconDescription(string? icon) => icon is null ? "Weather condition unavailable" : WeatherDashboardService.MapIcon(icon).Replace('-', ' ');
 }

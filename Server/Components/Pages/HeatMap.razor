@@ -57,7 +57,7 @@
                 }
             </table>
         </div>
-        <div class="climate-color-key" aria-label="Table color key">
+        <div class="climate-color-key" role="group" aria-label="Table color key">
             <span><i class="color-swatch swatch-cool" aria-hidden="true"></i>Below 0°C</span>
             <span><i class="color-swatch swatch-warm" aria-hidden="true"></i>Above 0°C</span>
             <span><i class="color-swatch swatch-sun" aria-hidden="true"></i>Sunshine</span>
@@ -74,7 +74,9 @@
 
 @code {
     [Parameter] public double?[,] HeatMapData { get; set; } = new double?[0, 0];
+    [Parameter] public int InitialMonth { get; set; }
     private int SelectedMonth { get; set; }
+    protected override void OnInitialized() => SelectedMonth = Math.Clamp(InitialMonth, 0, 12);
     private bool ShowMatrix { get; set; }
     private static readonly string[] Months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Year · annual summary"];
     private static readonly string[] ShortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Year"];
