@@ -15,7 +15,8 @@ public sealed class BrightSkyOptions
     public int CacheSizeLimit { get; set; } = 20000;
     public int MaxConcurrentRequests { get; set; } = 4;
     public int RequestsPerMinute { get; set; } = 120;
-    public int DashboardLoadsPerMinute { get; set; } = 6;
+    public int ClientRequestsPerMinute { get; set; } = 60;
+    public int NegativeCacheSeconds { get; set; } = 60;
     public double DefaultLatitude { get; set; } = 51.04;
     public double DefaultLongitude { get; set; } = 13.74;
     public double StationSearchLatitude { get; set; } = 51.7;

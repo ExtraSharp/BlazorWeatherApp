@@ -284,14 +284,6 @@ public sealed class WeatherRegressionTests
         Assert.Equal(new[] { "Dresden", "Klotzsche" }, history.Sources);
     }
 
-    [Fact]
-    public async Task CircuitBudget_AppliesToSignalREvents()
-    {
-        using var env = new WeatherTestEnvironment(settings => settings.DashboardLoadsPerMinute = 1);
-        await env.Dashboard.GetDashboardAsync("51.04", "13.74", new(2026, 10, 1));
-        await Assert.ThrowsAsync<WeatherRequestLimitException>(() => env.Dashboard.GetMonthlyChartAsync("51.04", "13.74", new(2026, 9, 1)));
-    }
-
     private sealed class SlowJsonContent(Action entered, Action exited) : HttpContent
     {
         protected override bool TryComputeLength(out long length) { length = 0; return false; }

@@ -1,4 +1,6 @@
 using System.Threading.RateLimiting;
+using System.Net;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Http.Resilience;
 
@@ -9,12 +11,31 @@ builder.Services.AddOptions<BrightSkyOptions>()
     .Bind(builder.Configuration.GetSection(BrightSkyOptions.SectionName))
     .Validate(options => Uri.TryCreate(options.BaseUrl, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http", "BrightSky BaseUrl must be an HTTP URL.")
     .Validate(options => options.HistoricalYears is > 0 and <= 30 && options.MonthlyYears is > 0 and <= 30 && options.ClimateYears is > 0 and <= 30, "Weather periods must be 1–30 years.")
-    .Validate(options => options.MaxConcurrentRequests is > 0 and <= 16 && options.RequestsPerMinute > 0 && options.DashboardLoadsPerMinute > 0, "Request limits must be positive.")
-    .Validate(options => options.CacheSizeLimit >= 1000 && options.PastPeriodCacheDays > 0 && options.CurrentWeatherCacheMinutes > 0 && options.StationCacheHours > 0, "Cache limits and lifetimes must be positive.")
+    .Validate(options => options.MaxConcurrentRequests is > 0 and <= 16 && options.RequestsPerMinute > 1 &&
+        options.ClientRequestsPerMinute > 0 && options.ClientRequestsPerMinute < options.RequestsPerMinute, "The circuit request budget must be positive and below the shared budget.")
+    .Validate(options => options.CacheSizeLimit >= 1000 && options.PastPeriodCacheDays > 0 && options.CurrentWeatherCacheMinutes > 0 && options.StationCacheHours > 0 && options.NegativeCacheSeconds is > 0 and <= 600, "Cache limits and lifetimes must be positive; no-data caching is limited to ten minutes.")
     .Validate(options => options.RequestTimeoutSeconds is >= 10 and <= 120 && options.EarliestYear is >= 1900 and <= 9998 &&
         options.DefaultLatitude is >= -90 and <= 90 && options.DefaultLongitude is >= -180 and <= 180 &&
         options.StationSearchLatitude is >= -90 and <= 90 && options.StationSearchLongitude is >= -180 and <= 180 && options.StationSearchRadiusMetres > 0, "Weather coordinates and ranges must be valid.")
     .ValidateOnStart();
+builder.Services.AddOptions<ReverseProxyOptions>()
+    .Bind(builder.Configuration.GetSection(ReverseProxyOptions.SectionName))
+    .Validate(options => options.ForwardLimit is > 0 and <= 10 &&
+        options.KnownProxies.All(value => IPAddress.TryParse(value, out _)) &&
+        options.KnownNetworks.All(value => System.Net.IPNetwork.TryParse(value, out var network) && network.PrefixLength > 0), "Configure explicit trusted proxy addresses or networks and a bounded forwarding chain.")
+    .ValidateOnStart();
+builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<IOptions<ReverseProxyOptions>>((headers, configured) =>
+{
+    var proxy = configured.Value;
+    headers.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    headers.ForwardLimit = proxy.ForwardLimit;
+    if (proxy.KnownProxies.Length + proxy.KnownNetworks.Length == 0) return; // Retain the framework's loopback-only trust.
+    headers.KnownProxies.Clear();
+    headers.KnownIPNetworks.Clear();
+    foreach (var address in proxy.KnownProxies) headers.KnownProxies.Add(IPAddress.Parse(address));
+    foreach (var network in proxy.KnownNetworks) headers.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+});
+builder.Services.AddScoped<WeatherClientRequestBudget>();
 builder.Services.AddSingleton<WeatherCache>();
 builder.Services.AddSingleton<BrightSkyFetchGate>();
 builder.Services.AddSingleton<BrightSkyRequestBudget>();
@@ -48,16 +69,17 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddFixedWindowLimiter("page-loads", limiter =>
-    {
-        limiter.PermitLimit = 60; limiter.Window = TimeSpan.FromMinutes(1);
-        limiter.QueueLimit = 0; limiter.AutoReplenishment = true;
-    });
+    options.AddPolicy("page-loads", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.MapToIPv6().ToString() ?? "unknown-client", _ => new()
+        {
+            PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+        }));
 });
 
 var license = builder.Configuration["Syncfusion:LicenseKey"] ?? Environment.GetEnvironmentVariable("SYNCFUSION_LICENSE_KEY");
 if (!string.IsNullOrWhiteSpace(license)) Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(license);
 var app = builder.Build();
+app.UseForwardedHeaders();
 if (string.IsNullOrWhiteSpace(license)) app.Logger.LogWarning("Syncfusion license key is missing. Set Syncfusion:LicenseKey or SYNCFUSION_LICENSE_KEY before deployment.");
 if (!app.Environment.IsDevelopment())
 {

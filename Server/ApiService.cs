@@ -1,7 +1,7 @@
 namespace Server;
 
 public sealed class ApiService(HttpClient httpClient, WeatherCache cache, BrightSkyFetchGate fetchGate,
-    IOptions<BrightSkyOptions> options, ILogger<ApiService> logger)
+    IOptions<BrightSkyOptions> options, ILogger<ApiService> logger, WeatherClientRequestBudget clientBudget)
 {
     private readonly BrightSkyOptions _options = options.Value;
 
@@ -10,8 +10,9 @@ public sealed class ApiService(HttpClient httpClient, WeatherCache cache, Bright
     {
         var (lat, lon) = NormalizeCoordinates(latitude, longitude);
         return cache.GetOrCreateAsync($"current:{lat}:{lon}", TimeSpan.FromMinutes(_options.CurrentWeatherCacheMinutes),
-            token => FetchAsync<WeatherResponseModel>("current_weather", Coordinates(lat, lon), token),
-            response => 1 + response.Sources.Length, cancellationToken, response => response.Weather is not null);
+            async token => await FetchAsync<WeatherResponseModel>("current_weather", Coordinates(lat, lon), token) ?? new(),
+            response => 1 + response.Sources.Length, cancellationToken,
+            cacheDuration: response => response.Weather is null ? TimeSpan.FromSeconds(_options.NegativeCacheSeconds) : TimeSpan.FromMinutes(_options.CurrentWeatherCacheMinutes));
     }
 
     public Task<MultipleWeatherResponseModel?> GetHistoricalWeatherData(string date, string latitude, string longitude,
@@ -63,7 +64,11 @@ public sealed class ApiService(HttpClient httpClient, WeatherCache cache, Bright
             timeout.CancelAfter(TimeSpan.FromSeconds(_options.RequestTimeoutSeconds));
             using var lease = await fetchGate.Limiter.AcquireAsync(1, timeout.Token);
             if (!lease.IsAcquired) throw new WeatherRequestLimitException("The weather service is busy. Try Refresh again in a minute.");
-            return await httpClient.GetFromJsonAsync<T>(uri, timeout.Token);
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Options.Set(WeatherClientRequestBudget.RequestKey, clientBudget);
+            using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<T>(timeout.Token);
         }
         catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.NotFound)
         {

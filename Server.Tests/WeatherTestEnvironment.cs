@@ -17,6 +17,7 @@ internal sealed class WeatherTestEnvironment : IDisposable
     public WeatherCache Cache { get; }
     public BrightSkyFetchGate Gate { get; }
     public HttpClient Client { get; }
+    public WeatherClientRequestBudget ClientBudget { get; }
     public ApiService Api { get; }
     public WeatherService Weather { get; }
     public WeatherDashboardService Dashboard { get; }
@@ -26,12 +27,13 @@ internal sealed class WeatherTestEnvironment : IDisposable
         var options = Microsoft.Extensions.Options.Options.Create(Settings);
         Cache = new(options);
         Gate = new(options);
+        ClientBudget = new(options);
         Client = new(Handler) { BaseAddress = new("https://api.brightsky.dev/") };
-        Api = new(Client, Cache, Gate, options, NullLogger<ApiService>.Instance);
+        Api = new(Client, Cache, Gate, options, NullLogger<ApiService>.Instance, ClientBudget);
         Weather = new(Api, Clock, Cache, options, NullLogger<WeatherService>.Instance);
-        Dashboard = new(Api, Weather, options, Clock, NullLogger<WeatherDashboardService>.Instance);
+        Dashboard = new(Api, Weather, Clock, NullLogger<WeatherDashboardService>.Instance);
     }
-    public void Dispose() { Dashboard.Dispose(); Client.Dispose(); Cache.Dispose(); Gate.Dispose(); }
+    public void Dispose() { Client.Dispose(); Cache.Dispose(); Gate.Dispose(); ClientBudget.Dispose(); }
     public sealed class TestClock(DateTimeOffset now) : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = now;

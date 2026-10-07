@@ -9,7 +9,7 @@ public sealed class WeatherCache(IOptions<BrightSkyOptions> options) : IDisposab
 
     public async Task<T?> GetOrCreateAsync<T>(string key, TimeSpan duration,
         Func<CancellationToken, Task<T?>> factory, Func<T, int> size, CancellationToken token,
-        Func<T, bool>? shouldCache = null) where T : class
+        Func<T, bool>? shouldCache = null, Func<T, TimeSpan>? cacheDuration = null) where T : class
     {
         if (_cache.TryGetValue(key, out T? value)) return value;
         var gate = _locks[(uint)StringComparer.Ordinal.GetHashCode(key) % (uint)_locks.Length];
@@ -21,7 +21,7 @@ public sealed class WeatherCache(IOptions<BrightSkyOptions> options) : IDisposab
             if (value is not null && (shouldCache?.Invoke(value) ?? true))
                 _cache.Set(key, value, new MemoryCacheEntryOptions
                 {
-                    AbsoluteExpirationRelativeToNow = duration,
+                    AbsoluteExpirationRelativeToNow = cacheDuration?.Invoke(value) ?? duration,
                     Size = Math.Max(1, size(value))
                 });
             return value;

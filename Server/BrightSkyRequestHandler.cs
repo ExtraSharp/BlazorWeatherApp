@@ -19,6 +19,12 @@ public sealed class BrightSkyRequestHandler(BrightSkyRequestBudget budget) : Del
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
     {
+        if (request.Options.TryGetValue(WeatherClientRequestBudget.RequestKey, out var clientBudget))
+        {
+            using var clientLease = clientBudget.Limiter.AttemptAcquire();
+            if (!clientLease.IsAcquired)
+                throw new WeatherRequestLimitException("This session has reached its weather request limit. Cached months remain available; try new data again in a minute.");
+        }
         using var lease = budget.Limiter.AttemptAcquire();
         if (!lease.IsAcquired)
             throw new WeatherRequestLimitException("The weather service is busy. Please try again in a minute.");

@@ -62,7 +62,7 @@ public sealed class WeatherService(ApiService apiService, TimeProvider timeProvi
                         .Select(source => WeatherDashboardService.NormalizeStationName(source.StationName)).Distinct().Order().ToList();
                     return new WeatherSeries<DailyWeatherSummary>(CreateDayModels(observations, start, endExclusive), sources);
                 }, result => 1 + result.Items.Count + result.Sources.Count, token,
-                result => result.Items.Count > 0);
+                cacheDuration: result => result.Items.Count == 0 ? TimeSpan.FromSeconds(_options.NegativeCacheSeconds) : TimeSpan.FromDays(_options.PastPeriodCacheDays));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception exception)

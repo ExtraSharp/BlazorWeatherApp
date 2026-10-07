@@ -1,15 +1,8 @@
 namespace Server;
 
 public sealed class WeatherDashboardService(ApiService apiService, WeatherService weatherService,
-    IOptions<BrightSkyOptions> options, TimeProvider timeProvider, ILogger<WeatherDashboardService> logger) : IDisposable
+    TimeProvider timeProvider, ILogger<WeatherDashboardService> logger)
 {
-    // A Blazor circuit bypasses ordinary HTTP middleware for component events; limit actions here too.
-    private readonly System.Threading.RateLimiting.FixedWindowRateLimiter _loads = new(new()
-    {
-        PermitLimit = options.Value.DashboardLoadsPerMinute, Window = TimeSpan.FromMinutes(1),
-        QueueLimit = 0, AutoReplenishment = true
-    });
-
     public async Task<IReadOnlyList<WeatherStationOption>> GetStationOptionsAsync(CancellationToken cancellationToken = default)
     {
         var response = await apiService.GetAllWeatherStations(cancellationToken);
@@ -25,7 +18,6 @@ public sealed class WeatherDashboardService(ApiService apiService, WeatherServic
     public async Task<WeatherDashboardSnapshot> GetDashboardAsync(string latitude, string longitude,
         DateTime selectedMonth, CancellationToken cancellationToken = default)
     {
-        CheckLoadBudget();
         ApiService.NormalizeCoordinates(latitude, longitude);
         var currentTask = LoadSection(() => apiService.GetCurrentWeatherData(latitude, longitude, cancellationToken), "current conditions", cancellationToken);
         var historicalTask = LoadSection<WeatherSeries<DailyWeatherSummary>>(async () => await weatherService.GetWeatherDataForDisplay(latitude, longitude, cancellationToken), "historical comparison", cancellationToken);
@@ -55,15 +47,8 @@ public sealed class WeatherDashboardService(ApiService apiService, WeatherServic
     public Task<WeatherSeries<DailyWeatherSummary>> GetMonthlyChartAsync(string latitude, string longitude,
         DateTime selectedMonth, CancellationToken cancellationToken = default)
     {
-        CheckLoadBudget();
         if (selectedMonth > WeatherTime.Today(timeProvider)) throw new ArgumentOutOfRangeException(nameof(selectedMonth));
         return weatherService.GetChartDataForDisplay(latitude, longitude, selectedMonth, cancellationToken);
-    }
-
-    private void CheckLoadBudget()
-    {
-        using var lease = _loads.AttemptAcquire();
-        if (!lease.IsAcquired) throw new WeatherRequestLimitException("Too many refreshes. Please wait a minute and try again.");
     }
 
     private async Task<(T? Data, string? Error)> LoadSection<T>(Func<Task<T?>> load, string section, CancellationToken token) where T : class
@@ -127,5 +112,4 @@ public sealed class WeatherDashboardService(ApiService apiService, WeatherServic
     internal static string NormalizeStationName(string? name) => string.IsNullOrWhiteSpace(name)
         ? "Unknown station" : WeatherTime.Culture.TextInfo.ToTitleCase(name.Trim().ToLowerInvariant());
     private static double? Round(double? value) => value.HasValue && double.IsFinite(value.Value) ? Math.Round(value.Value, 1) : null;
-    public void Dispose() => _loads.Dispose();
 }
