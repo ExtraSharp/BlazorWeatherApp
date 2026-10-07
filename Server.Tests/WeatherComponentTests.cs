@@ -7,6 +7,7 @@ using Syncfusion.Blazor.Charts;
 
 namespace Server.Tests;
 
+[Collection(nameof(SyncfusionComponentCollection))]
 public sealed class WeatherComponentTests
 {
     [Fact]

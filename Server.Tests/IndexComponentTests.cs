@@ -10,6 +10,7 @@ using Page = Server.Components.Pages.Index;
 
 namespace Server.Tests;
 
+[Collection(nameof(SyncfusionComponentCollection))]
 public sealed class IndexComponentTests
 {
     private static BunitContext CreateContext(WeatherTestEnvironment env)
