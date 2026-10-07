@@ -41,11 +41,11 @@
                 @foreach (var group in Groups)
                 {
                     <tbody>
-                        <tr class="climate-group-heading"><th scope="rowgroup" colspan="14">@group.Name @if (group.Measures[0].Unit == "°C") { <span class="measure-unit">°C</span> }</th></tr>
+                        <tr class="climate-group-heading"><th scope="rowgroup" colspan="14">@group.Name @if (group.Measures[0].Unit == "°C") { <span class="measure-unit">@(" · °C")</span> }</th></tr>
                         @foreach (var measure in group.Measures)
                         {
                             <tr data-measure="@measure.Row">
-                                <th scope="row">@measure.Name @if (measure.Unit != "°C") { <span class="measure-unit">(@measure.Unit)</span> }</th>
+                                <th scope="row">@measure.Name @if (measure.Unit != "°C") { <span class="measure-unit">@($" ({measure.Unit})")</span> }</th>
                                 @for (var month = 0; month < 13; month++)
                                 {
                                     var value = Value(month, measure.Row);
