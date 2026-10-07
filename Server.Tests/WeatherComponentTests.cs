@@ -1,0 +1,101 @@
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Server.Components.Pages;
+using Syncfusion.Blazor;
+using Syncfusion.Blazor.Charts;
+
+namespace Server.Tests;
+
+public sealed class WeatherComponentTests
+{
+    [Fact]
+    public void CurrentWeather_DistinguishesLoadingEmptyAndFailure()
+    {
+        using var context = new BunitContext();
+        var component = context.Render<CurrentWeather>(parameters => parameters.Add(p => p.IsLoading, true));
+        Assert.Contains("Loading current conditions", component.Markup);
+        component.Render(parameters => parameters.Add(p => p.IsLoading, false));
+        Assert.DoesNotContain("Loading", component.Markup); Assert.Contains("No current observations", component.Markup);
+        component.Render(parameters => parameters.Add(p => p.ErrorMessage, "Unable to load current conditions. Try Refresh again."));
+        Assert.Contains("Try Refresh again", component.Find("[role=status]").TextContent);
+    }
+    [Fact]
+    public void RainCondition_ShowsExistingRainAsset()
+    {
+        using var context = new BunitContext();
+        var component = context.Render<CurrentWeather>(parameters => parameters.Add(p => p.CurrentWeatherData,
+            new WeatherResponseModel { Weather = new() { Icon = "rain", Temperature = 12.5 } }));
+        Assert.Equal("/images/rainy.png", component.Find("img").GetAttribute("src"));
+        Assert.Contains("12.5", component.Markup); Assert.DoesNotContain("Last updated", component.Markup);
+    }
+    [Fact]
+    public void EmptyHistoricalData_DoesNotRenderZeroOrRecordYear()
+    {
+        using var context = new BunitContext();
+        var component = context.Render<HistoricalAverages>();
+        Assert.Contains("No historical observations", component.Markup); Assert.DoesNotContain("0.0", component.Markup);
+        Assert.Empty(component.FindAll(".metric-value"));
+    }
+    [Fact]
+    public void HeatMap_UsesSemanticHeadersAndPreservesMissingValues()
+    {
+        using var context = new BunitContext();
+        var matrix = new double?[13, 9]; matrix[0, 8] = 0;
+        var component = context.Render<HeatMap>(parameters => parameters.Add(p => p.HeatMapData, matrix));
+        Assert.Equal("0.0", component.Find("tr[data-measure='8'] td").TextContent);
+        Assert.Equal("n/a", component.FindAll("tr[data-measure='8'] td")[1].TextContent);
+        Assert.Equal(14, component.FindAll("th[scope=col]").Count); Assert.Equal(9, component.FindAll("th[scope=row]").Count);
+    }
+    [Fact]
+    public void ClimateMonthPicker_PreservesZeroMissingAndAnnualValues()
+    {
+        using var context = new BunitContext();
+        var matrix = new double?[13, 9];
+        matrix[0, 6] = 0;
+        matrix[11, 6] = -3.5;
+        matrix[12, 2] = 1906.1;
+        var component = context.Render<HeatMap>(parameters => parameters.Add(p => p.HeatMapData, matrix));
+        Assert.Equal(13, component.FindAll("#climate-month option").Count);
+        Assert.Equal(9, component.FindAll(".climate-month-measures dd").Count);
+        Assert.StartsWith("0.0", component.Find(".climate-month-measures dd").TextContent);
+        component.Find("#climate-month").Change("11");
+        Assert.StartsWith("-3.5", component.Find(".climate-month-measures dd").TextContent);
+        component.Find("#climate-month").Change("12");
+        Assert.StartsWith("n/a", component.Find(".climate-month-measures dd").TextContent);
+        Assert.Contains("1906.1", component.FindAll(".climate-month-measures dd")[7].TextContent);
+        Assert.Contains("Annual totals", component.Find(".climate-month-measures").TextContent);
+        Assert.Contains("var(--summary-bg)", component.Find("tr[data-measure='2'] td.annual-summary").GetAttribute("style"));
+    }
+    [Fact]
+    public void ClimateComparison_CanBeOpenedAndClosedWithNamedControl()
+    {
+        using var context = new BunitContext();
+        var component = context.Render<HeatMap>();
+        var button = component.Find(".climate-compare");
+        Assert.Equal("false", button.GetAttribute("aria-expanded")?.ToLowerInvariant());
+        button.Click();
+        Assert.Equal("true", component.Find(".climate-compare").GetAttribute("aria-expanded")?.ToLowerInvariant());
+        Assert.Single(component.FindAll(".climate-matrix.is-expanded"));
+        component.Find(".climate-compare").Click();
+        Assert.Empty(component.FindAll(".climate-matrix.is-expanded"));
+    }
+    [Fact]
+    public void ChartSeriesButtons_ExposeAndToggleTheActualSeriesState()
+    {
+        using var context = new BunitContext();
+        context.Services.AddSyncfusionBlazor();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Renderer.SetRendererInfo(new RendererInfo("Server", true));
+        var component = context.Render<WeatherChart>(parameters => parameters.Add(p => p.Temperatures,
+            new[] { new ChartDataModel { X = "1", High = 12, Mean = 8, Low = 4, Precipitation = null } }));
+        Assert.Equal(4, component.FindAll(".chart-key[aria-pressed='true']").Count);
+        component.Find("button[aria-label='Daily mean']").Click();
+        Assert.Equal("false", component.Find("button[aria-label='Daily mean']").GetAttribute("aria-pressed"));
+        Assert.False(component.FindComponents<ChartSeries>().Single(series => series.Instance.YName == "Mean").Instance.Visible);
+        component.Find("button[aria-label='Daily mean']").Click();
+        Assert.True(component.FindComponents<ChartSeries>().Single(series => series.Instance.YName == "Mean").Instance.Visible);
+        Assert.Equal("n/a", component.Find(".daily-values-table tbody td:last-child").TextContent);
+        Assert.Empty(component.FindAll(".daily-values-table .annual-summary"));
+    }
+}

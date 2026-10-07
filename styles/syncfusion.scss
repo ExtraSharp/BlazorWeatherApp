@@ -1,0 +1,10 @@
+// Keep the station picker's supported dependencies; omit unused component themes.
+// Version matches the Syncfusion Blazor packages in Server.csproj.
+// Version 33 shares ComboBox styles with DropDownList. Its component SCSS files
+// depend on shared globals, so retain the vendor's legacy import order.
+@import '@syncfusion/blazor-themes/SCSS-Themes/base/bootstrap5.scss';
+@import '@syncfusion/blazor-themes/SCSS-Themes/inputs/input/bootstrap5.scss';
+@import '@syncfusion/blazor-themes/SCSS-Themes/popups/popup/bootstrap5.scss';
+@import '@syncfusion/blazor-themes/SCSS-Themes/popups/spinner/bootstrap5.scss';
+@import '@syncfusion/blazor-themes/SCSS-Themes/dropdowns/drop-down-base/bootstrap5.scss';
+@import '@syncfusion/blazor-themes/SCSS-Themes/dropdowns/drop-down-list/bootstrap5.scss';

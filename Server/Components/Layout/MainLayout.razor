@@ -1,0 +1,20 @@
+@inherits LayoutComponentBase
+
+<div class="page">
+    <a class="skip-link" href="#main-content">Skip to weather</a>
+    <main id="main-content">
+        <article class="content px-4">
+            @Body
+        </article>
+        <footer class="footer">
+            <p>Datenbasis: <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>, via <a href="https://brightsky.dev/">Bright Sky</a>.</p>
+            <p>&copy; 2024–@DateTime.UtcNow.Year Felix Schneidenbach · <a href="https://github.com/extrasharp/BlazorWeatherApp/blob/master/LICENSE.txt">MIT license</a></p>
+            <a href="https://github.com/extrasharp/BlazorWeatherApp" class="btn btn-primary footer-button">Source Code</a>
+        </footer>
+    </main>
+</div>
+
+<div id="blazor-error-ui">
+    An unhandled error has occurred.
+    <a href="" class="reload">Reload</a>
+</div>

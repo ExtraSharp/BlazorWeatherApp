@@ -20,7 +20,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.x'
-          include-prerelease: true
 
       - name: Build with dotnet
         run: dotnet build BlazorWeatherApp.slnx --configuration Release
@@ -29,10 +28,10 @@ jobs:
         run: dotnet test BlazorWeatherApp.slnx --configuration Release --no-build
 
       - name: dotnet publish
-        run: dotnet publish Charts/Server.csproj -c Release -o ${{env.DOTNET_ROOT}}/myapp
+        run: dotnet publish Server/Server.csproj -c Release -o ${{env.DOTNET_ROOT}}/myapp
 
       - name: Upload artifact for deployment job
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: .net-app
           path: ${{env.DOTNET_ROOT}}/myapp
@@ -48,12 +47,12 @@ jobs:
 
     steps:
       - name: Download artifact from build job
-        uses: actions/download-artifact@v3
+        uses: actions/download-artifact@v4
         with:
           name: .net-app
       
       - name: Login to Azure
-        uses: azure/login@v1
+        uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_62AF52AABA8548539043D8967C975C6B }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_74387928570F47788E3284FFDF72318C }}
@@ -61,9 +60,8 @@ jobs:
 
       - name: Deploy to Azure Web App
         id: deploy-to-webapp
-        uses: azure/webapps-deploy@v2
+        uses: azure/webapps-deploy@v3
         with:
           app-name: 'blazor-weather-app'
           slot-name: 'Production'
           package: .
-          

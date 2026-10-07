@@ -1,0 +1,79 @@
+namespace Server;
+
+public sealed class ApiService(HttpClient httpClient, WeatherCache cache, BrightSkyFetchGate fetchGate,
+    IOptions<BrightSkyOptions> options, ILogger<ApiService> logger)
+{
+    private readonly BrightSkyOptions _options = options.Value;
+
+    public Task<WeatherResponseModel?> GetCurrentWeatherData(string latitude, string longitude,
+        CancellationToken cancellationToken = default)
+    {
+        var (lat, lon) = NormalizeCoordinates(latitude, longitude);
+        return cache.GetOrCreateAsync($"current:{lat}:{lon}", TimeSpan.FromMinutes(_options.CurrentWeatherCacheMinutes),
+            token => FetchAsync<WeatherResponseModel>("current_weather", Coordinates(lat, lon), token),
+            response => 1 + response.Sources.Length, cancellationToken, response => response.Weather is not null);
+    }
+
+    public Task<MultipleWeatherResponseModel?> GetHistoricalWeatherData(string date, string latitude, string longitude,
+        CancellationToken cancellationToken = default) =>
+        GetWeatherRangeData(date, DateTime.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture)
+            .AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), latitude, longitude, cancellationToken);
+
+    // Only current conditions and the small station list are cached here. WeatherService caches processed ranges.
+    public Task<MultipleWeatherResponseModel?> GetWeatherRangeData(string date, string lastDate,
+        string latitude, string longitude, CancellationToken cancellationToken = default)
+    {
+        var (lat, lon) = NormalizeCoordinates(latitude, longitude);
+        var query = Coordinates(lat, lon);
+        query["date"] = date;
+        query["last_date"] = lastDate;
+        return FetchAsync<MultipleWeatherResponseModel>("weather", query, cancellationToken);
+    }
+
+    public Task<MultipleWeatherResponseModel?> GetAllWeatherStations(CancellationToken cancellationToken = default) =>
+        cache.GetOrCreateAsync("stations:all", TimeSpan.FromHours(_options.StationCacheHours), token =>
+            FetchAsync<MultipleWeatherResponseModel>("sources", new Dictionary<string, string?>
+            {
+                ["lat"] = _options.StationSearchLatitude.ToString(CultureInfo.InvariantCulture),
+                ["lon"] = _options.StationSearchLongitude.ToString(CultureInfo.InvariantCulture),
+                ["max_dist"] = _options.StationSearchRadiusMetres.ToString(CultureInfo.InvariantCulture)
+            }, token), response => 1 + response.Sources.Length, cancellationToken,
+            response => response.Sources.Length > 0);
+
+    private static Dictionary<string, string?> Coordinates(string lat, string lon) => new()
+    {
+        ["lat"] = lat, ["lon"] = lon, ["tz"] = WeatherTime.ZoneId
+    };
+
+    public static (string Latitude, string Longitude) NormalizeCoordinates(string latitude, string longitude)
+    {
+        if (!double.TryParse(latitude.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) ||
+            !double.TryParse(longitude.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var lon) ||
+            !double.IsFinite(lat) || !double.IsFinite(lon) || lat is < -90 or > 90 || lon is < -180 or > 180)
+            throw new ArgumentException("Latitude must be -90 to 90 and longitude -180 to 180.");
+        return (lat.ToString("0.00", CultureInfo.InvariantCulture), lon.ToString("0.00", CultureInfo.InvariantCulture));
+    }
+
+    private async Task<T?> FetchAsync<T>(string path, Dictionary<string, string?> query, CancellationToken token)
+    {
+        var uri = QueryHelpers.AddQueryString(path, query);
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(_options.RequestTimeoutSeconds));
+            using var lease = await fetchGate.Limiter.AcquireAsync(1, timeout.Token);
+            if (!lease.IsAcquired) throw new WeatherRequestLimitException("The weather service is busy. Try Refresh again in a minute.");
+            return await httpClient.GetFromJsonAsync<T>(uri, timeout.Token);
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.NotFound)
+        {
+            logger.LogInformation("No Bright Sky observations for {RequestUri}", uri);
+            return default;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Bright Sky request failed: {RequestUri}", uri);
+            throw;
+        }
+    }
+}

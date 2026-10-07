@@ -1,0 +1,16 @@
+@if (IsPartial)
+{
+    <p class="data-note" role="status">Some requests failed. Values use the available observations; press Refresh to retry.</p>
+}
+@if (Sources.Count > 0)
+{
+    <details class="source-note">
+        <summary>Observation sources (@Sources.Count)</summary>
+        <p>@string.Join(", ", Sources)</p>
+        <p>Historical observations may use different nearby stations from current conditions.</p>
+    </details>
+}
+@code {
+    [Parameter] public IReadOnlyList<string> Sources { get; set; } = [];
+    [Parameter] public bool IsPartial { get; set; }
+}

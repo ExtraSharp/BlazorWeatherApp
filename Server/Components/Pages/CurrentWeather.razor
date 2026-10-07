@@ -1,0 +1,38 @@
+@if (IsLoading)
+{
+    <p class="chart-loading">Loading current conditions…</p>
+}
+else if (ErrorMessage is not null)
+{
+    <p class="chart-error" role="status">@ErrorMessage</p>
+}
+else if (CurrentWeatherData?.Weather is not { } weather)
+{
+    <p class="empty-state">No current observations are available for this location. Try another station.</p>
+}
+else
+{
+    <div class="current-weather">
+        <div class="current-temp">
+            <img src="@IconPath(weather.Icon)" alt="@IconDescription(weather.Icon)" class="weather-icon" width="72" height="72" />
+            <span class="temp-value">@FormatNumber(weather.Temperature) °C</span>
+        </div>
+        <dl class="metric-list">
+            <div class="metric-row"><dt class="metric-label">Dew Point</dt><dd class="metric-value">@FormatNumber(weather.DewPoint) °C</dd></div>
+            <div class="metric-row"><dt class="metric-label">Humidity</dt><dd class="metric-value">@FormatNumber(weather.Humidity)%</dd></div>
+            <div class="metric-row"><dt class="metric-label">Cloud Cover</dt><dd class="metric-value">@FormatNumber(weather.CloudCover)%</dd></div>
+        </dl>
+    </div>
+}
+@code {
+    [Parameter] public WeatherResponseModel? CurrentWeatherData { get; set; }
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+    private static string FormatNumber(double? value) => value.HasValue ? value.Value.ToString("F1", WeatherTime.Culture) : "n/a";
+    private static string IconPath(string? icon)
+    {
+        var name = WeatherDashboardService.MapIcon(icon);
+        return $"/images/{name}.{(name is "fog" or "wind" or "sleet" or "snow" or "hail" or "unknown" ? "svg" : "png")}";
+    }
+    private static string IconDescription(string? icon) => icon is null ? "Weather condition unavailable" : WeatherDashboardService.MapIcon(icon).Replace('-', ' ');
+}
