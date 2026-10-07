@@ -16,14 +16,18 @@ public sealed class ApiService(HttpClient httpClient, WeatherCache cache, Bright
     }
 
     // Only current conditions and the small station list are cached here. WeatherService caches processed ranges.
-    public Task<MultipleWeatherResponseModel?> GetWeatherRangeData(string date, string lastDate,
+    public Task<WeatherSeries<DailyWeatherSummary>?> GetDailyWeatherData(DateTime start, DateTime endExclusive,
         string latitude, string longitude, CancellationToken cancellationToken = default)
     {
         var (lat, lon) = NormalizeCoordinates(latitude, longitude);
         var query = Coordinates(lat, lon);
-        query["date"] = date;
-        query["last_date"] = lastDate;
-        return FetchAsync<MultipleWeatherResponseModel>("weather", query, cancellationToken);
+        query["date"] = start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        query["last_date"] = endExclusive.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return FetchAsync<WeatherSeries<DailyWeatherSummary>>("weather", query, cancellationToken, async (content, token) =>
+        {
+            await using var stream = await content.ReadAsStreamAsync(token);
+            return await WeatherRangeReader.ReadAsync(stream, start, endExclusive, token);
+        });
     }
 
     public async Task<IReadOnlyList<WeatherStationOption>> GetStationOptionsAsync(CancellationToken cancellationToken = default) =>
@@ -60,7 +64,8 @@ public sealed class ApiService(HttpClient httpClient, WeatherCache cache, Bright
         return (lat.ToString("0.00", CultureInfo.InvariantCulture), lon.ToString("0.00", CultureInfo.InvariantCulture));
     }
 
-    private async Task<T?> FetchAsync<T>(string path, Dictionary<string, string?> query, CancellationToken token)
+    private async Task<T?> FetchAsync<T>(string path, Dictionary<string, string?> query, CancellationToken token,
+        Func<HttpContent, CancellationToken, Task<T?>>? read = null)
     {
         var uri = QueryHelpers.AddQueryString(path, query);
         try
@@ -73,7 +78,7 @@ public sealed class ApiService(HttpClient httpClient, WeatherCache cache, Bright
             request.Options.Set(WeatherClientRequestBudget.RequestKey, clientBudget);
             using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             response.EnsureSuccessStatusCode();
-            return await response.Content.ReadFromJsonAsync<T>(timeout.Token);
+            return read is null ? await response.Content.ReadFromJsonAsync<T>(timeout.Token) : await read(response.Content, timeout.Token);
         }
         catch (HttpRequestException exception) when (exception.StatusCode is System.Net.HttpStatusCode.NotFound)
         {

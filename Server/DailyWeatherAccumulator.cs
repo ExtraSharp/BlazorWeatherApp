@@ -5,10 +5,10 @@ internal sealed class DailyWeatherAccumulator(DateTime? start = null, DateTime? 
     private readonly Dictionary<DateTime, Day> _days = [];
     private readonly HashSet<DateTimeOffset> _timestamps = [];
 
-    public void Add(WeatherModel observation)
+    public bool Add(WeatherModel observation)
     {
         var local = TimeZoneInfo.ConvertTime(observation.TimeStamp, WeatherTime.Zone).DateTime;
-        if (start.HasValue && local < start || endExclusive.HasValue && local > endExclusive || !_timestamps.Add(observation.TimeStamp)) return;
+        if (start.HasValue && local < start || endExclusive.HasValue && local > endExclusive || !_timestamps.Add(observation.TimeStamp)) return false;
         if (GetDay(local.Date) is { } day && Known(observation.Temperature))
         {
             day.High = day.High.HasValue ? Math.Max(day.High.Value, observation.Temperature!.Value) : observation.Temperature;
@@ -22,6 +22,7 @@ internal sealed class DailyWeatherAccumulator(DateTime? start = null, DateTime? 
             if (Known(observation.Precipitation)) { interval.Rain += observation.Precipitation!.Value; interval.RainCount++; }
             if (Known(observation.SunshineHours)) { interval.Sunshine += observation.SunshineHours!.Value; interval.SunshineCount++; }
         }
+        return true;
     }
 
     public IReadOnlyList<DailyWeatherSummary> Build() => _days.OrderBy(item => item.Key)

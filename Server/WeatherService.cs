@@ -54,17 +54,8 @@ public sealed class WeatherService(ApiService apiService, TimeProvider timeProvi
             return await cache.GetOrCreateAsync($"days:{lat}:{lon}:{start:yyyy-MM-dd}:{endExclusive:yyyy-MM-dd}",
                 TimeSpan.FromDays(_options.PastPeriodCacheDays), async ct =>
                 {
-                    var response = await apiService.GetWeatherRangeData(start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                        endExclusive.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), lat, lon, ct);
-                    if (response is null) return new WeatherSeries<DailyWeatherSummary>([], []);
-                    var observations = response.Weather.OfType<WeatherModel>()
-                        .Where(row => TimeZoneInfo.ConvertTime(row.TimeStamp, WeatherTime.Zone).DateTime >= start &&
-                            TimeZoneInfo.ConvertTime(row.TimeStamp, WeatherTime.Zone).DateTime <= endExclusive)
-                        .DistinctBy(row => row.TimeStamp).ToList();
-                    var ids = observations.SelectMany(row => row.FallbackSourceIds.Values.Prepend(row.SourceId)).ToHashSet();
-                    var sources = response.Sources.Where(source => ids.Contains(source.Id))
-                        .Select(source => WeatherDashboardService.NormalizeStationName(source.StationName)).Distinct().Order().ToList();
-                    return new WeatherSeries<DailyWeatherSummary>(CreateDayModels(observations, start, endExclusive), sources);
+                    return await apiService.GetDailyWeatherData(start, endExclusive, lat, lon, ct)
+                        ?? new WeatherSeries<DailyWeatherSummary>([], []);
                 }, result => 1 + result.Items.Count + result.Sources.Count, token,
                 cacheDuration: result => result.Items.Count == 0 ? TimeSpan.FromSeconds(_options.NegativeCacheSeconds) : TimeSpan.FromDays(_options.PastPeriodCacheDays));
         }
