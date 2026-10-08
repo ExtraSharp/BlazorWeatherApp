@@ -55,6 +55,8 @@ public sealed class WeatherComponentTests
         Assert.Contains("1/5", component.Find("tbody").TextContent);
         Assert.Contains("20.0", component.Find("tbody").TextContent);
         Assert.Contains("0/5", component.Find("tbody").TextContent);
+        Assert.Contains("Before 2024", component.Markup);
+        Assert.Contains("May–July", component.Markup);
     }
     [Fact]
     public void CurrentWeather_DistinguishesLoadingEmptyAndFailure()

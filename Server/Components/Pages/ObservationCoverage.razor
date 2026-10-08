@@ -4,6 +4,10 @@
     {
         <p class="data-note" role="status">Some observations are missing. Rain and sunshine totals average complete months only; n/a means no complete sample.</p>
     }
+    @if (Months.Any(month => month.Month is >= 5 and <= 7 && month.CompleteSunshineYears < month.ExpectedYears))
+    {
+        <p class="data-note">Before 2024, the archive can omit late-evening sunshine at northern and western stations in May–July. Days with daylight gaps are excluded, so sunshine may use fewer years than temperature or rain.</p>
+    }
     <details class="source-note">
         <summary>Observation coverage</summary>
         <p>Percentages show covered hourly intervals across the requested period. Temperature averages use available readings. Rain and sunshine totals require every hour in each month, including 23-hour and 25-hour clock-change days. A missing sunshine reading counts as zero only when the entire preceding hour is safely below the horizon at its station. Missing daytime readings and absent hourly records remain unknown.</p>
