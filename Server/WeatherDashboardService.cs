@@ -95,7 +95,12 @@ public sealed class WeatherDashboardService(ApiService apiService, WeatherServic
         return new(WeatherService.AverageKnown(days.Select(day => day.MaxTemp)), WeatherService.AverageKnown(days.Select(day => day.MinTemp)), WeatherService.AverageKnown(days.Select(day => day.MeanTemp)),
             WeatherService.AverageKnown(days.Where(day => day.CompletePrecipitation).Select(day => day.Precipitation)),
             WeatherService.AverageKnown(days.Where(day => day.CompleteSunshine).Select(day => day.SunshineHours)),
-            high?.MaxTemp, high?.Date.Year, low?.MinTemp, low?.Date.Year, days.Count, days.Min(day => day.Date.Year), days.Max(day => day.Date.Year));
+            high?.MaxTemp, high?.Date.Year, low?.MinTemp, low?.Date.Year, days.Count, days.Min(day => day.Date.Year), days.Max(day => day.Date.Year))
+        {
+            TemperatureSampleCount = days.Count(day => day.MeanTemp.HasValue),
+            CompletePrecipitationDays = days.Count(day => day.CompletePrecipitation),
+            CompleteSunshineDays = days.Count(day => day.CompleteSunshine)
+        };
     }
 
     internal static double?[,] CreateHeatMapData(IReadOnlyList<ClimateMonthSummary> months)

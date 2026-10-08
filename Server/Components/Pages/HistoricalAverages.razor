@@ -22,6 +22,7 @@ else
         <div class="metric-row"><dt class="metric-label">Record Low</dt><dd class="metric-value">@WeatherFormatting.Record(Data.RecordLow, Data.RecordLowYear)</dd></div>
     </dl>
     <p class="data-note">@Data.SampleCount available years · @Data.FirstYear–@Data.LastYear. Records refer to this sample.</p>
+    <p class="data-note">Temperature: @Data.TemperatureSampleCount/@Data.SampleCount years · complete rain days: @Data.CompletePrecipitationDays/@Data.SampleCount · complete sunshine days: @Data.CompleteSunshineDays/@Data.SampleCount.</p>
     <p class="data-note">Rain and sunshine averages use complete days only.</p>
 }
 @code {

@@ -12,7 +12,9 @@ public sealed class WeatherService(ApiService apiService, TimeProvider timeProvi
         var today = Today;
         var data = await GetMonthSamples(latitude, longitude, today, _options.HistoricalYears, true, cancellationToken);
         // Match each actual anniversary: February 28 is the stated fallback in non-leap years.
-        return data with { Items = data.Items.Where(day => day.Date == today.AddYears(day.Date.Year - today.Year)).ToList() };
+        var days = data.Items.Where(day => day.Date == today.AddYears(day.Date.Year - today.Year)).ToList();
+        return data with { Items = days, Sources = days.SelectMany(day => day.Sources).Distinct()
+            .Order(StringComparer.Create(WeatherTime.Culture, false)).ToList() };
     }
 
     public Task<WeatherSeries<DailyWeatherSummary>> GetChartDataForDisplay(string latitude, string longitude,
@@ -119,7 +121,7 @@ public sealed class WeatherService(ApiService apiService, TimeProvider timeProvi
                 CompleteSunshineYears = years.Count(year => year.Sunshine.HasValue),
                 TemperatureCoverage = Coverage(month.Sum(day => day.TemperatureObservations)),
                 PrecipitationCoverage = Coverage(month.Sum(day => day.PrecipitationObservations)),
-                SunshineCoverage = Coverage(month.Sum(day => day.SunshineObservations))
+                SunshineCoverage = Coverage(month.Sum(day => day.SunshineObservations + day.SunshineNightIntervals))
             };
         }).ToList();
 

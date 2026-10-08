@@ -11,6 +11,18 @@ namespace Server.Tests;
 public sealed class WeatherComponentTests
 {
     [Fact]
+    public void HistoricalSamples_ShowEachMeasuresActualContribution()
+    {
+        using var context = new BunitContext();
+        var data = WeatherDashboardService.CreateHistoricalAverages([
+            new(new(2023, 10, 1), 20, 10, 15, 1, 2) { SunshineObservations = 23 },
+            new(new(2024, 10, 1), 20, 10, 15, 1, 3)]);
+        var component = context.Render<HistoricalAverages>(parameters => parameters.Add(p => p.Data, data));
+        Assert.Contains("complete sunshine days: 1/2", component.Markup);
+        Assert.Contains("complete rain days: 2/2", component.Markup);
+        Assert.Contains("Temperature: 2/2", component.Markup);
+    }
+    [Fact]
     public void ClimateMonthPicker_StartsAtTheRequestedMonthAndRetainsUserSelection()
     {
         using var context = new BunitContext();

@@ -7,13 +7,20 @@ public sealed record DailyWeatherSummary(DateTime Date, double? MaxTemp, double?
     public int TemperatureObservations { get; init; } = MeanTemp.HasValue ? WeatherTime.ExpectedHourlyIntervals(Date) : 0;
     public int PrecipitationObservations { get; init; } = Precipitation.HasValue ? WeatherTime.ExpectedHourlyIntervals(Date) : 0;
     public int SunshineObservations { get; init; } = SunshineHours.HasValue ? WeatherTime.ExpectedHourlyIntervals(Date) : 0;
+    public int SunshineNightIntervals { get; init; }
+    public IReadOnlyList<string> Sources { get; init; } = [];
     public bool CompletePrecipitation => Precipitation.HasValue && PrecipitationObservations == ExpectedIntervals;
-    public bool CompleteSunshine => SunshineHours.HasValue && SunshineObservations == ExpectedIntervals;
+    public bool CompleteSunshine => SunshineHours.HasValue && SunshineObservations + SunshineNightIntervals == ExpectedIntervals;
 }
 
 public sealed record HistoricalWeatherSummary(double? MaxTemp, double? MinTemp, double? MeanTemp,
     double? Precipitation, double? SunshineHours, double? RecordHigh, int? RecordHighYear,
-    double? RecordLow, int? RecordLowYear, int SampleCount, int FirstYear, int LastYear);
+    double? RecordLow, int? RecordLowYear, int SampleCount, int FirstYear, int LastYear)
+{
+    public int TemperatureSampleCount { get; init; } = MeanTemp.HasValue ? SampleCount : 0;
+    public int CompletePrecipitationDays { get; init; } = Precipitation.HasValue ? SampleCount : 0;
+    public int CompleteSunshineDays { get; init; } = SunshineHours.HasValue ? SampleCount : 0;
+}
 
 public sealed record ClimateMonthSummary(int Month, double? RecordHigh, double? RecordLow,
     double? MonthlyHigh, double? MonthlyLow, double? MaxTemp, double? MinTemp, double? MeanTemp,

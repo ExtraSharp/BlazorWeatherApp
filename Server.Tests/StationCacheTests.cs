@@ -26,7 +26,7 @@ public sealed class StationCacheTests
         env.Handler.Response = _ => WeatherTestEnvironment.TestHandler.Json(new MultipleWeatherResponseModel
         {
             Sources = new[] { "ZEITZ", "ÖHRINGEN", "ÄLTESTADT", "BERLIN" }.Select((name, id) => new Source
-            { Id = id, StationId = id.ToString(), StationName = name, ObservationType = "synop" }).ToArray()
+            { Id = id, StationId = id.ToString(), StationName = name, ObservationType = "synop", Latitude = 51, Longitude = 13 }).ToArray()
         });
         var stations = await env.Dashboard.GetStationOptionsAsync();
         Assert.Equal(new[] { "Ältestadt", "Berlin", "Öhringen", "Zeitz" }, stations.Select(station => station.Text));

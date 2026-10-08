@@ -277,7 +277,7 @@ public sealed class WeatherRegressionTests
         using var env = new WeatherTestEnvironment();
         env.Handler.Response = _ => WeatherTestEnvironment.TestHandler.Json(new MultipleWeatherResponseModel
         {
-            Weather = [new WeatherModel { SourceId = 1, TimeStamp = new(2025, 10, 7, 12, 0, 0, TimeSpan.Zero), Temperature = 20,
+            Weather = [new WeatherModel { SourceId = 1, TimeStamp = new(2025, 10, 7, 12, 0, 0, TimeSpan.Zero), Temperature = 20, Precipitation = 1,
                 FallbackSourceIds = new() { ["precipitation"] = 2 } }],
             Sources = [new() { Id = 1, StationName = "DRESDEN" }, new() { Id = 2, StationName = "KLOTZSCHE" }]
         });

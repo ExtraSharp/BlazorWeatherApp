@@ -40,11 +40,12 @@ public sealed class ApiService(HttpClient httpClient, WeatherCache cache, Bright
                 ["max_dist"] = _options.StationSearchRadiusMetres.ToString(CultureInfo.InvariantCulture)
             }, token);
             return (response?.Sources ?? []).Where(station => !string.IsNullOrWhiteSpace(station.StationId) &&
-                    string.Equals(station.ObservationType, "synop", StringComparison.OrdinalIgnoreCase))
+                    string.Equals(station.ObservationType, "synop", StringComparison.OrdinalIgnoreCase) &&
+                    station.Latitude is >= -90 and <= 90 && station.Longitude is >= -180 and <= 180)
                 .Select(station => new WeatherStationOption
                 {
                     Id = station.StationId!, Text = WeatherDashboardService.NormalizeStationName(station.StationName),
-                    Latitude = station.Latitude, Longitude = station.Longitude
+                    Latitude = station.Latitude!.Value, Longitude = station.Longitude!.Value
                 }).DistinctBy(station => station.Id)
                 .OrderBy(station => station.Text, StringComparer.Create(WeatherTime.Culture, false)).ToArray();
         }, stations => 1 + stations.Count, cancellationToken,

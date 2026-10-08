@@ -72,8 +72,8 @@ public sealed class Source
     public string? ObservationType { get; init; }
 
     [JsonPropertyName("lat")]
-    public double Latitude { get; init; }
+    public double? Latitude { get; init; }
 
     [JsonPropertyName("lon")]
-    public double Longitude { get; init; }
+    public double? Longitude { get; init; }
 }

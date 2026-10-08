@@ -7,8 +7,7 @@ internal sealed class WeatherRangeReader(DateTime start, DateTime endExclusive)
 {
     private const int MaximumItemBytes = 1024 * 1024;
     private readonly DailyWeatherAccumulator _days = new(start, endExclusive);
-    private readonly HashSet<int> _sourceIds = [];
-    private readonly List<Source> _sources = [];
+    private readonly Dictionary<int, Source> _sources = [];
     private JsonReaderState _state;
     private Phase _phase;
     private string? _property;
@@ -36,8 +35,8 @@ internal sealed class WeatherRangeReader(DateTime start, DateTime endExclusive)
             if (read == 0) break;
         }
         if (parser._phase != Phase.Done) throw new JsonException("The weather response is incomplete.");
-        return new(parser._days.Build(), parser._sources.Where(source => parser._sourceIds.Contains(source.Id))
-            .Select(source => WeatherDashboardService.NormalizeStationName(source.StationName)).Distinct()
+        var days = parser._days.Build(parser._sources);
+        return new(days, days.SelectMany(day => day.Sources).Distinct()
             .Order(StringComparer.Create(WeatherTime.Culture, false)).ToList());
     }
 
@@ -86,13 +85,13 @@ internal sealed class WeatherRangeReader(DateTime start, DateTime endExclusive)
                         if (_phase == Phase.Weather)
                         {
                             var observation = JsonSerializer.Deserialize<WeatherModel>(ref item, JsonSerializerOptions.Web)!;
-                            if (_days.Add(observation))
-                            {
-                                _sourceIds.Add(observation.SourceId);
-                                foreach (var id in observation.FallbackSourceIds.Values) _sourceIds.Add(id);
-                            }
+                            _days.Add(observation);
                         }
-                        else _sources.Add(JsonSerializer.Deserialize<Source>(ref item, JsonSerializerOptions.Web)!);
+                        else
+                        {
+                            var source = JsonSerializer.Deserialize<Source>(ref item, JsonSerializerOptions.Web)!;
+                            _sources[source.Id] = source;
+                        }
                     }
                     break;
                 default: throw new JsonException("Unexpected content after the weather response.");
