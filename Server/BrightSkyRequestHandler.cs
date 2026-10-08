@@ -14,7 +14,7 @@ public sealed class BrightSkyRequestBudget(IOptions<BrightSkyOptions> options) :
     public void Dispose() => Limiter.Dispose();
 }
 
-// Inside the resilience handler so retries also consume the upstream budget.
+// Inside retry handling but outside the breaker: retries consume permits, local denials don't enter its sample.
 public sealed class BrightSkyRequestHandler(BrightSkyRequestBudget budget) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)

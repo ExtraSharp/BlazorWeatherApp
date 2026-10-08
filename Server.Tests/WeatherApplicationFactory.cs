@@ -8,7 +8,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Server.Tests;
 
-internal sealed class WeatherApplicationFactory(Dictionary<string, string?>? settings = null, bool stubUpstream = true) : WebApplicationFactory<Program>
+internal sealed class WeatherApplicationFactory(Dictionary<string, string?>? settings = null, bool stubUpstream = true,
+    bool automaticForwarding = false) : WebApplicationFactory<Program>
 {
     public WeatherTestEnvironment.TestHandler Upstream { get; } = new();
     public TestLogProvider Logs { get; } = new();
@@ -16,6 +17,7 @@ internal sealed class WeatherApplicationFactory(Dictionary<string, string?>? set
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        if (automaticForwarding) builder.UseSetting("ForwardedHeaders_Enabled", "true");
         builder.UseStaticWebAssets();
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(settings ?? []));
         builder.ConfigureTestServices(services =>

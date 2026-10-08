@@ -25,14 +25,22 @@ builder.Services.AddOptions<ReverseProxyOptions>()
         options.KnownProxies.All(value => IPAddress.TryParse(value, out _)) &&
         options.KnownNetworks.All(value => System.Net.IPNetwork.TryParse(value, out var network) && network.PrefixLength > 0), "Configure explicit trusted proxy addresses or networks and a bounded forwarding chain.")
     .ValidateOnStart();
-builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<IOptions<ReverseProxyOptions>>((headers, configured) =>
+builder.Services.AddOptions<ForwardedHeadersOptions>().PostConfigure<IOptions<ReverseProxyOptions>>((headers, configured) =>
 {
     var proxy = configured.Value;
     headers.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     headers.ForwardLimit = proxy.ForwardLimit;
-    if (proxy.KnownProxies.Length + proxy.KnownNetworks.Length == 0) return; // Retain the framework's loopback-only trust.
+    // The hosting ForwardedHeaders_Enabled flag clears these during ordinary configuration.
+    // Restore explicit trust afterward, including for the automatically inserted middleware.
     headers.KnownProxies.Clear();
     headers.KnownIPNetworks.Clear();
+    if (proxy.KnownProxies.Length + proxy.KnownNetworks.Length == 0)
+    {
+        var defaults = new ForwardedHeadersOptions();
+        foreach (var address in defaults.KnownProxies) headers.KnownProxies.Add(address);
+        foreach (var network in defaults.KnownIPNetworks) headers.KnownIPNetworks.Add(network);
+        return;
+    }
     foreach (var address in proxy.KnownProxies) headers.KnownProxies.Add(IPAddress.Parse(address));
     foreach (var network in proxy.KnownNetworks) headers.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
 });
@@ -54,12 +62,19 @@ brightSkyClient.AddResilienceHandler("weather", (pipeline, context) =>
     var retry = new HttpRetryStrategyOptions { MaxRetryAttempts = 2, UseJitter = true };
     retry.DisableForUnsafeHttpMethods();
     // The outer BrightSkyFetchGate bounds queueing, retries, and response-body processing.
-    pipeline.AddTimeout(TimeSpan.FromSeconds(weatherOptions.RequestTimeoutSeconds))
-        .AddRetry(retry)
-        .AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions())
-        .AddTimeout(TimeSpan.FromSeconds(Math.Min(10, weatherOptions.RequestTimeoutSeconds)));
+    pipeline.AddTimeout(TimeSpan.FromSeconds(weatherOptions.RequestTimeoutSeconds)).AddRetry(retry);
 });
 brightSkyClient.AddHttpMessageHandler<BrightSkyRequestHandler>();
+brightSkyClient.AddResilienceHandler("weather-upstream", (pipeline, context) =>
+{
+    var weatherOptions = context.ServiceProvider.GetRequiredService<IOptions<BrightSkyOptions>>().Value;
+    // Only admitted upstream attempts enter this sample. Local budget rejections are outside it.
+    pipeline.AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
+    {
+        MinimumThroughput = Math.Min(8, weatherOptions.RequestsPerMinute), FailureRatio = 0.5,
+        SamplingDuration = TimeSpan.FromSeconds(30), BreakDuration = TimeSpan.FromSeconds(30)
+    }).AddTimeout(TimeSpan.FromSeconds(Math.Min(10, weatherOptions.RequestTimeoutSeconds)));
+});
 builder.Services.AddScoped<WeatherService>();
 builder.Services.AddScoped<WeatherDashboardService>();
 builder.Services.AddSingleton(TimeProvider.System);
