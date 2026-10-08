@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Server.Components.Pages;
 using Syncfusion.Blazor;
@@ -143,5 +144,38 @@ public sealed class WeatherComponentTests
         Assert.True(component.FindComponents<ChartSeries>().Single(series => series.Instance.YName == "Mean").Instance.Visible);
         Assert.Equal("n/a", component.Find(".daily-values-table tbody td:last-child").TextContent);
         Assert.Empty(component.FindAll(".daily-values-table .annual-summary"));
+    }
+
+    [Fact]
+    public void ChartInteropFailure_PreservesValuesAndOffersLocalRecovery()
+    {
+        using var context = new BunitContext();
+        context.Services.AddSyncfusionBlazor();
+        context.Services.AddSingleton<IErrorBoundaryLogger, SilentBoundaryLogger>();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        var failCharts = true;
+        context.ComponentFactories.Add<SfChart>(() => failCharts ? new FailingChart() : new SfChart());
+        context.Renderer.SetRendererInfo(new RendererInfo("Server", true));
+        var component = context.Render<WeatherChart>(parameters => parameters.Add(p => p.Temperatures,
+            new[] { new ChartDataModel { X = "1", High = 12, Mean = 8, Low = 4, Precipitation = 2 } }));
+        component.WaitForAssertion(() => Assert.Contains("The values remain available in the table below", component.Markup));
+        Assert.Equal("12.0", component.Find(".daily-values-table tbody td").TextContent);
+        Assert.Equal(4, component.FindAll(".chart-key").Count);
+        Assert.NotEmpty(component.FindAll(".plot-retry"));
+        failCharts = false;
+        component.Find(".plot-retry").Click();
+        component.WaitForAssertion(() => Assert.Single(component.FindAll(".plot-retry")));
+        Assert.Equal("temperature-chart", Assert.Single(component.FindComponents<SfChart>()).Instance.ID);
+    }
+
+    private sealed class SilentBoundaryLogger : IErrorBoundaryLogger
+    {
+        public ValueTask LogErrorAsync(Exception exception) => ValueTask.CompletedTask;
+    }
+
+    private sealed class FailingChart : SfChart
+    {
+        protected override Task OnAfterRenderAsync(bool firstRender) =>
+            throw new Microsoft.JSInterop.JSException("Unexpected token ',' in tooltip JSON");
     }
 }

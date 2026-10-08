@@ -21,6 +21,8 @@
         <section id="temperature-plot" class="temperature-plot" aria-labelledby="temperature-heading">
             <h3 id="temperature-heading">Temperature <span class="measure-unit">°C</span></h3>
             <div class="chart-frame">
+                <ErrorBoundary @key="Temperatures" @ref="_temperatureBoundary">
+                    <ChildContent>
                 <SfChart ID="temperature-chart" Width="100%" Height="100%">
                     <ChartLegendSettings Visible="false" />
                     <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" Interval="5" LabelIntersectAction="LabelIntersectAction.Hide" EdgeLabelPlacement="EdgeLabelPlacement.Shift">
@@ -40,6 +42,12 @@
                         <ChartSeries Name="Mean daily minimum (°C)" DataSource="@Temperatures" XName="X" YName="Low" Type="ChartSeriesType.Line" Width="2" Fill="var(--series-low)" DashArray="6,3" Visible="@ShowLow"><ChartSeriesAnimation Enable="false" /></ChartSeries>
                     </ChartSeriesCollection>
                 </SfChart>
+                    </ChildContent>
+                    <ErrorContent>
+                        <p class="chart-error" role="status">Temperature plot could not be displayed. The values remain available in the table below.</p>
+                        <button type="button" class="btn btn-outline plot-retry" @onclick="() => _temperatureBoundary?.Recover()">Retry temperature plot</button>
+                    </ErrorContent>
+                </ErrorBoundary>
             </div>
             @if (!ShowHigh && !ShowMean && !ShowLow) { <p class="chart-reading-note" role="status">Temperature series are hidden. Select a key above to show one.</p> }
             <p class="plot-axis-label">Day of month</p>
@@ -47,6 +55,8 @@
         <section id="precipitation-plot" class="precipitation-plot" aria-labelledby="precipitation-heading">
             <h3 id="precipitation-heading">Precipitation <span class="measure-unit">mm</span></h3>
             <div class="chart-frame">
+                <ErrorBoundary @key="Temperatures" @ref="_precipitationBoundary">
+                    <ChildContent>
                 <SfChart ID="precipitation-chart" Width="100%" Height="100%">
                     <ChartLegendSettings Visible="false" />
                     <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" Interval="5" LabelIntersectAction="LabelIntersectAction.Hide" EdgeLabelPlacement="EdgeLabelPlacement.Shift">
@@ -64,6 +74,12 @@
                         <ChartSeries Name="Precipitation (mm)" DataSource="@Temperatures" XName="X" YName="Precipitation" Type="ChartSeriesType.Column" Fill="var(--series-rain)" ColumnWidth="0.7" Visible="@ShowRain"><ChartSeriesAnimation Enable="false" /></ChartSeries>
                     </ChartSeriesCollection>
                 </SfChart>
+                    </ChildContent>
+                    <ErrorContent>
+                        <p class="chart-error" role="status">Precipitation plot could not be displayed. The values remain available in the table below.</p>
+                        <button type="button" class="btn btn-outline plot-retry" @onclick="() => _precipitationBoundary?.Recover()">Retry precipitation plot</button>
+                    </ErrorContent>
+                </ErrorBoundary>
             </div>
             @if (!ShowRain) { <p class="chart-reading-note" role="status">Rainfall is hidden. Select Rainfall above to show it.</p> }
             <p class="plot-axis-label">Day of month</p>
@@ -87,6 +103,8 @@
 
 @code {
     [Parameter] public IReadOnlyList<ChartDataModel> Temperatures { get; set; } = [];
+    private ErrorBoundary? _temperatureBoundary;
+    private ErrorBoundary? _precipitationBoundary;
     private bool ShowHigh { get; set; } = true;
     private bool ShowMean { get; set; } = true;
     private bool ShowLow { get; set; } = true;
