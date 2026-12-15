@@ -32,7 +32,8 @@ internal sealed class WeatherDashboardPageState
     public string StationDisplayName => Snapshot?.StationName ?? "Selected coordinates";
     public string LastUpdatedTime => WeatherTime.FormatUpdated(Snapshot?.LastUpdated);
     public string SelectedMonthLabel => SelectedMonth.ToString("MMMM", WeatherTime.Culture);
-    public string CoordinateDescription => ErrorMessage == InvalidCoordinatesMessage ? "coordinate-hint coordinate-validation" : "coordinate-hint";
+    public bool LatitudeInvalid => ErrorMessage == InvalidCoordinatesMessage && ApiService.NormalizeLatitude(Latitude) is null;
+    public bool LongitudeInvalid => ErrorMessage == InvalidCoordinatesMessage && ApiService.NormalizeLongitude(Longitude) is null;
     public string? SelectedStationId => TryNormalizeCoordinates(out var lat, out var lon)
         ? StationData.FirstOrDefault(station => station.Latitude.ToString("0.00", CultureInfo.InvariantCulture) == lat &&
             station.Longitude.ToString("0.00", CultureInfo.InvariantCulture) == lon)?.Id : null;
@@ -69,9 +70,9 @@ internal sealed class WeatherDashboardPageState
     public void ApplyNormalizedCoordinates(string latitude, string longitude) { Latitude = latitude; Longitude = longitude; }
     public bool TryNormalizeCoordinates(out string latitude, out string longitude)
     {
-        latitude = longitude = string.Empty;
-        try { (latitude, longitude) = ApiService.NormalizeCoordinates(Latitude, Longitude); return true; }
-        catch (ArgumentException) { return false; }
+        latitude = ApiService.NormalizeLatitude(Latitude) ?? string.Empty;
+        longitude = ApiService.NormalizeLongitude(Longitude) ?? string.Empty;
+        return latitude.Length > 0 && longitude.Length > 0;
     }
 
     public void ApplySnapshot(WeatherDashboardSnapshot snapshot, string? latitude = null, string? longitude = null)

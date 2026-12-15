@@ -56,8 +56,19 @@ public sealed class IndexComponentTests
         Assert.DoesNotContain("October 2026 ·", page.Markup);
         await page.Find("#latitude").InputAsync(new() { Value = "91" });
         await page.Find("form").SubmitAsync(EventArgs.Empty);
+        Assert.Equal("true", page.Find("#latitude").GetAttribute("aria-invalid"));
         Assert.Equal("coordinate-hint coordinate-validation", page.Find("#latitude").GetAttribute("aria-describedby"));
+        Assert.Equal("false", page.Find("#longitude").GetAttribute("aria-invalid"));
+        Assert.Equal("coordinate-hint", page.Find("#longitude").GetAttribute("aria-describedby"));
         Assert.Contains("latitude from -90", page.Find("#coordinate-validation").TextContent);
+
+        await page.Find("#longitude").InputAsync(new() { Value = "-181" });
+        Assert.Equal(2, page.FindAll(".text-input[aria-invalid='true']").Count);
+        await page.Find("#latitude").InputAsync(new() { Value = "51,04" });
+        Assert.Equal("coordinate-hint", page.Find("#latitude").GetAttribute("aria-describedby"));
+        Assert.Equal("coordinate-hint coordinate-validation", page.Find("#longitude").GetAttribute("aria-describedby"));
+        await page.Find("#longitude").InputAsync(new() { Value = "-180" });
+        Assert.Empty(page.FindAll("#coordinate-validation, .text-input[aria-invalid='true']"));
     }
 
     [Fact]

@@ -378,6 +378,7 @@ button, .btn, summary { touch-action: manipulation; }
 .btn-outline:hover { background: var(--bg); border-color: var(--muted); }
 .btn:disabled { opacity: 0.55; cursor: default; }
 .text-input:disabled { background: var(--bg); }
+.text-input[aria-invalid="true"] { border-color: var(--error); }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 h1, h2 { text-wrap: balance; }
 .field, .page-title, .card-header > div { min-width: 0; }

@@ -58,12 +58,17 @@ public sealed class ApiService(HttpClient httpClient, WeatherCache cache, Bright
 
     public static (string Latitude, string Longitude) NormalizeCoordinates(string latitude, string longitude)
     {
-        if (!double.TryParse(latitude.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var lat) ||
-            !double.TryParse(longitude.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var lon) ||
-            !double.IsFinite(lat) || !double.IsFinite(lon) || lat is < -90 or > 90 || lon is < -180 or > 180)
+        if (NormalizeLatitude(latitude) is not { } lat || NormalizeLongitude(longitude) is not { } lon)
             throw new ArgumentException("Latitude must be -90 to 90 and longitude -180 to 180.");
-        return (lat.ToString("0.00", CultureInfo.InvariantCulture), lon.ToString("0.00", CultureInfo.InvariantCulture));
+        return (lat, lon);
     }
+
+    internal static string? NormalizeLatitude(string value) => NormalizeCoordinate(value, 90);
+    internal static string? NormalizeLongitude(string value) => NormalizeCoordinate(value, 180);
+
+    private static string? NormalizeCoordinate(string value, double limit) =>
+        double.TryParse(value.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            && Math.Abs(number) <= limit ? number.ToString("0.00", CultureInfo.InvariantCulture) : null;
 
     private async Task<T?> FetchAsync<T>(string path, Dictionary<string, string?> query, CancellationToken token,
         Func<HttpContent, CancellationToken, Task<T?>>? read = null)

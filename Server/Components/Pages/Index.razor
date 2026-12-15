@@ -56,12 +56,16 @@
                 <div class="field">
                     <label class="field-label" for="latitude">Latitude</label>
                     <input id="latitude" class="text-input" type="text" inputmode="decimal" maxlength="24" required
-                           @bind="State.Latitude" @bind:event="oninput" @bind:after="OnCoordinatesEdited" disabled="@State.IsBusy" aria-invalid="@(State.ErrorMessage == WeatherDashboardPageState.InvalidCoordinatesMessage)" aria-describedby="@State.CoordinateDescription" />
+                           @bind="State.Latitude" @bind:event="oninput" @bind:after="OnCoordinatesEdited" disabled="@State.IsBusy"
+                           aria-invalid="@(State.LatitudeInvalid ? "true" : "false")"
+                           aria-describedby="@(State.LatitudeInvalid ? "coordinate-hint coordinate-validation" : "coordinate-hint")" />
                 </div>
                 <div class="field">
                     <label class="field-label" for="longitude">Longitude</label>
                     <input id="longitude" class="text-input" type="text" inputmode="decimal" maxlength="24" required
-                           @bind="State.Longitude" @bind:event="oninput" @bind:after="OnCoordinatesEdited" disabled="@State.IsBusy" aria-invalid="@(State.ErrorMessage == WeatherDashboardPageState.InvalidCoordinatesMessage)" aria-describedby="@State.CoordinateDescription" />
+                           @bind="State.Longitude" @bind:event="oninput" @bind:after="OnCoordinatesEdited" disabled="@State.IsBusy"
+                           aria-invalid="@(State.LongitudeInvalid ? "true" : "false")"
+                           aria-describedby="@(State.LongitudeInvalid ? "coordinate-hint coordinate-validation" : "coordinate-hint")" />
                 </div>
                 <div class="field actions-field">
                     <button type="submit" class="btn btn-primary refresh-button" disabled="@State.IsBusy">@(State.IsRefreshing ? "Refreshing…" : "Refresh")</button>
