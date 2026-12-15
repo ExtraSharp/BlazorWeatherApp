@@ -24,13 +24,13 @@ public sealed class WeatherComponentTests
         Assert.Contains("Temperature: 2/2", component.Markup);
     }
     [Fact]
-    public void ClimateMonthPicker_StartsAtTheRequestedMonthAndRetainsUserSelection()
+    public async Task ClimateMonthPicker_StartsAtTheRequestedMonthAndRetainsUserSelection()
     {
         using var context = new BunitContext();
         var matrix = new double?[13, 9]; matrix[9, 6] = 15;
         var component = context.Render<HeatMap>(parameters => parameters.Add(p => p.HeatMapData, matrix).Add(p => p.InitialMonth, 9));
         Assert.StartsWith("15.0", component.Find(".climate-month-measures dd").TextContent);
-        component.Find("#climate-month").Change("12");
+        await component.Find("#climate-month").ChangeAsync(new() { Value = "12" });
         component.Render(parameters => parameters.Add(p => p.HeatMapData, matrix).Add(p => p.InitialMonth, 9));
         Assert.Contains("Annual totals", component.Find(".climate-month-measures").TextContent);
     }
@@ -97,7 +97,7 @@ public sealed class WeatherComponentTests
         Assert.Equal(14, component.FindAll("th[scope=col]").Count); Assert.Equal(9, component.FindAll("th[scope=row]").Count);
     }
     [Fact]
-    public void ClimateMonthPicker_PreservesZeroMissingAndAnnualValues()
+    public async Task ClimateMonthPicker_PreservesZeroMissingAndAnnualValues()
     {
         using var context = new BunitContext();
         var matrix = new double?[13, 9];
@@ -108,29 +108,29 @@ public sealed class WeatherComponentTests
         Assert.Equal(13, component.FindAll("#climate-month option").Count);
         Assert.Equal(9, component.FindAll(".climate-month-measures dd").Count);
         Assert.StartsWith("0.0", component.Find(".climate-month-measures dd").TextContent);
-        component.Find("#climate-month").Change("11");
+        await component.Find("#climate-month").ChangeAsync(new() { Value = "11" });
         Assert.StartsWith("-3.5", component.Find(".climate-month-measures dd").TextContent);
-        component.Find("#climate-month").Change("12");
+        await component.Find("#climate-month").ChangeAsync(new() { Value = "12" });
         Assert.StartsWith("n/a", component.Find(".climate-month-measures dd").TextContent);
         Assert.Contains("1906.1", component.FindAll(".climate-month-measures dd")[7].TextContent);
         Assert.Contains("Annual totals", component.Find(".climate-month-measures").TextContent);
         Assert.Contains("var(--summary-bg)", component.Find("tr[data-measure='2'] td.annual-summary").GetAttribute("style"));
     }
     [Fact]
-    public void ClimateComparison_CanBeOpenedAndClosedWithNamedControl()
+    public async Task ClimateComparison_CanBeOpenedAndClosedWithNamedControl()
     {
         using var context = new BunitContext();
         var component = context.Render<HeatMap>();
         var button = component.Find(".climate-compare");
         Assert.Equal("false", button.GetAttribute("aria-expanded")?.ToLowerInvariant());
-        button.Click();
+        await button.ClickAsync(new());
         Assert.Equal("true", component.Find(".climate-compare").GetAttribute("aria-expanded")?.ToLowerInvariant());
         Assert.Single(component.FindAll(".climate-matrix.is-expanded"));
-        component.Find(".climate-compare").Click();
+        await component.Find(".climate-compare").ClickAsync(new());
         Assert.Empty(component.FindAll(".climate-matrix.is-expanded"));
     }
     [Fact]
-    public void ChartSeriesButtons_ExposeAndToggleTheActualSeriesState()
+    public async Task ChartSeriesButtons_ExposeAndToggleTheActualSeriesState()
     {
         using var context = new BunitContext();
         context.Services.AddSyncfusionBlazor();
@@ -139,17 +139,17 @@ public sealed class WeatherComponentTests
         var component = context.Render<WeatherChart>(parameters => parameters.Add(p => p.Temperatures,
             new[] { new ChartDataModel { X = "1", High = 12, Mean = 8, Low = 4, Precipitation = null } }));
         Assert.Equal(4, component.FindAll(".chart-key[aria-pressed='true']").Count);
-        component.Find("button[aria-label='Daily mean']").Click();
+        await component.Find("button[aria-label='Daily mean']").ClickAsync(new());
         Assert.Equal("false", component.Find("button[aria-label='Daily mean']").GetAttribute("aria-pressed"));
         Assert.False(component.FindComponents<ChartSeries>().Single(series => series.Instance.YName == "Mean").Instance.Visible);
-        component.Find("button[aria-label='Daily mean']").Click();
+        await component.Find("button[aria-label='Daily mean']").ClickAsync(new());
         Assert.True(component.FindComponents<ChartSeries>().Single(series => series.Instance.YName == "Mean").Instance.Visible);
         Assert.Equal("n/a", component.Find(".daily-values-table tbody td:last-child").TextContent);
         Assert.Empty(component.FindAll(".daily-values-table .annual-summary"));
     }
 
     [Fact]
-    public void ChartInteropFailure_PreservesValuesAndOffersLocalRecovery()
+    public async Task ChartInteropFailure_PreservesValuesAndOffersLocalRecovery()
     {
         using var context = new BunitContext();
         context.Services.AddSyncfusionBlazor();
@@ -165,7 +165,7 @@ public sealed class WeatherComponentTests
         Assert.Equal(4, component.FindAll(".chart-key").Count);
         Assert.NotEmpty(component.FindAll(".plot-retry"));
         failCharts = false;
-        component.Find(".plot-retry").Click();
+        await component.Find(".plot-retry").ClickAsync(new());
         component.WaitForAssertion(() => Assert.Single(component.FindAll(".plot-retry")));
         Assert.Equal("temperature-chart", Assert.Single(component.FindComponents<SfChart>()).Instance.ID);
     }

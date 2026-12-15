@@ -1,12 +1,12 @@
 # Blazor Weather App
 
-A local .NET 10 Blazor dashboard for current weather, historical daily comparisons, and monthly weather summaries in Germany. Observations come from [Bright Sky](https://brightsky.dev/docs/), which serves [Deutscher Wetterdienst (DWD)](https://www.dwd.de/) open data. The application is [MIT licensed](LICENSE.txt). GitHub Actions builds and tests the code; it does not deploy or publish a running app.
+A local .NET 11 Blazor dashboard for current weather, historical daily comparisons, and monthly weather summaries in Germany. Observations come from [Bright Sky](https://brightsky.dev/docs/), which serves [Deutscher Wetterdienst (DWD)](https://www.dwd.de/) open data. The application is [MIT licensed](LICENSE.txt). GitHub Actions builds and tests the code; it does not deploy or publish a running app.
 
 ![Weather dashboard](docs/weather-dashboard.png)
 
 ## Run locally
 
-Install the .NET 10 SDK. Configure a valid Syncfusion license outside the repository:
+Install the .NET 11 SDK. Configure a valid Syncfusion license outside the repository:
 
 ```powershell
 dotnet user-secrets set "Syncfusion:LicenseKey" "YOUR_LICENSE_KEY" --project .\Server\Server.csproj
@@ -42,7 +42,7 @@ Without retries, a cold dashboard uses **1 + M + Y weather requests**: one curre
 
 The HTTP client negotiates compressed responses. One gate permits four concurrent fetches, with bounded queueing, and remains held through retries and response-body processing. Request timeouts cover cache waits, fetch queues, and bodies. Retries use jitter. The circuit breaker opens for thirty seconds when at least half its samples fail within thirty seconds, with a default minimum of eight attempts (or the process budget if lower). Local quota rejections never enter that sample. Each admitted outbound attempt, including retries, consumes both a **60-per-minute circuit budget** and a **120-per-minute process budget**; an open circuit can reject it before transmission. Incoming page/SignalR endpoint requests have a separate **60-per-minute client-IP limit**. These are capacity controls, not a guarantee that upstream service will always be available. Budgets and caches are local to each process; separate tabs have separate circuit budgets.
 
-Local runs need no external proxy configuration; defaults trust loopback only. If a reverse proxy is added later, configure `ReverseProxy:KnownProxies` (individual IP addresses), `ReverseProxy:KnownNetworks` (CIDR networks), and `ReverseProxy:ForwardLimit` for its verified forwarding chain. Only those proxies' client IP/protocol headers are accepted, before IP limiting and CSP construction. The application's trust lists also apply when the hosting automatic-forwarding flag is enabled. See [Microsoft's proxy configuration guidance](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0).
+Local runs need no external proxy configuration; defaults trust loopback only. If a reverse proxy is added later, configure `ReverseProxy:KnownProxies` (individual IP addresses), `ReverseProxy:KnownNetworks` (CIDR networks), and `ReverseProxy:ForwardLimit` for its verified forwarding chain. Only those proxies' client IP/protocol headers are accepted, before IP limiting and CSP construction. The application's trust lists also apply when the hosting automatic-forwarding flag is enabled. See [Microsoft's proxy configuration guidance](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-11.0).
 
 `GET /health` supplies a health-check endpoint. Static assets use `MapStaticAssets`. CSP names the application's `ws://` or `wss://` origin explicitly. Coordinate-bearing HTTP URL logs are disabled; API diagnostics record the endpoint name and error/status type. Remaining data and browser limitations are in [known issues](docs/known-issues.md).
 

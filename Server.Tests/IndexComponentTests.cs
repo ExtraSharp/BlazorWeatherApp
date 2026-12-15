@@ -46,7 +46,7 @@ public sealed class IndexComponentTests
     }
 
     [Fact]
-    public void CoordinateValidation_IsAssociatedOnlyWithInvalidFields()
+    public async Task CoordinateValidation_IsAssociatedOnlyWithInvalidFields()
     {
         using var env = new WeatherTestEnvironment();
         using var context = CreateContext(env);
@@ -54,8 +54,8 @@ public sealed class IndexComponentTests
         page.WaitForAssertion(() => Assert.False(page.Find("button[type=submit]").HasAttribute("disabled")));
         Assert.Contains("October ·", page.Markup);
         Assert.DoesNotContain("October 2026 ·", page.Markup);
-        page.Find("#latitude").Input("91");
-        page.Find("form").Submit();
+        await page.Find("#latitude").InputAsync(new() { Value = "91" });
+        await page.Find("form").SubmitAsync(EventArgs.Empty);
         Assert.Equal("coordinate-hint coordinate-validation", page.Find("#latitude").GetAttribute("aria-describedby"));
         Assert.Contains("latitude from -90", page.Find("#coordinate-validation").TextContent);
     }
@@ -70,7 +70,7 @@ public sealed class IndexComponentTests
         page.WaitForAssertion(() => Assert.False(page.Find("button[type=submit]").HasAttribute("disabled")));
         var click = page.Find(".filter-help button").ClickAsync(new MouseEventArgs());
         page.WaitForAssertion(() => Assert.Contains("Finding location", page.Find(".filter-help button").TextContent));
-        page.Find("#latitude").Input("52.00");
+        await page.Find("#latitude").InputAsync(new() { Value = "52.00" });
         location.SetResult(new(48, 11, null));
         await click;
         Assert.Equal("52.00", page.Find("#latitude").GetAttribute("value"));
@@ -151,7 +151,7 @@ public sealed class IndexComponentTests
             ? older.Task.WaitAsync(token) : Task.CompletedTask;
         var page = context.Render<Page>();
         page.WaitForAssertion(() => Assert.Contains("18.0", page.Find(".current-weather").TextContent));
-        page.Find("#latitude").Input("52.52");
+        await page.Find("#latitude").InputAsync(new() { Value = "52.52" });
         var refresh = page.Find("form").TriggerEventAsync("onsubmit", new EventArgs());
         older.TrySetResult();
         await refresh;
