@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "montserrat",
+        "files": [
+          "Server/wwwroot/app.css"
+        ],
+        "createdAt": "2026-12-15T14:07:16.107Z",
+        "reason": "Codex: baseline 55cc937 explicitly loads Montserrat in App.razor and uses it for the dashboard body, chart axes and tooltips. Preserve this typography across both themes."
+      }
+    ]
+  }
+}
