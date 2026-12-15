@@ -15,6 +15,8 @@ dotnet run --project .\Server\Server.csproj
 
 A missing Syncfusion license produces a startup warning and can show a component license banner. User secrets apply in Development; `SYNCFUSION_LICENSE_KEY` is also supported as an environment variable.
 
+Choose **System**, **Light**, or **Dark** under the dashboard title. System follows your device as its appearance changes. The browser remembers an explicit choice across visits when local storage is available. Switching themes keeps the current station, chart month, and visible series.
+
 Select a searchable station to load its data, or enter coordinates and press Refresh. Decimal points and commas are accepted. **Use my location** requests browser permission only when pressed, then sends the rounded coordinates to Bright Sky. Geolocation requires HTTPS or localhost. Lookup has a 15-second application deadline; manual controls remain available, and a manual edit cancels the pending lookup. Each weather section appears as soon as its request finishes.
 
 On phones, **Summary month** starts at the current month and shows the complete set of measures vertically, including an annual-summary option. **Compare all months** opens the full table. Larger screens show that comparison directly, grouped into daily averages, temperature extremes and monthly totals. The annual column uses a neutral background rather than the monthly color scale.

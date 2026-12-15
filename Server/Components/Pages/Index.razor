@@ -1,5 +1,4 @@
 @page "/"
-@rendermode InteractiveServer
 @using Syncfusion.Blazor.DropDowns
 
 <PageTitle>Germany Weather Overview</PageTitle>
@@ -9,6 +8,23 @@
         <div class="page-title">
             <h1>Germany Weather Overview</h1>
             <p>Live conditions, historical averages, and monthly trends.</p>
+            <weather-theme role="radiogroup" aria-label="Color theme">
+                <label>
+                    <input type="radio" name="theme" value="system" class="visually-hidden" />
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M12 17v4M8 21h8" /></svg>
+                    System
+                </label>
+                <label>
+                    <input type="radio" name="theme" value="light" class="visually-hidden" />
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></svg>
+                    Light
+                </label>
+                <label>
+                    <input type="radio" name="theme" value="dark" class="visually-hidden" />
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.5A9 9 0 0 1 9.5 3.2a9 9 0 1 0 11.3 11.3Z" /></svg>
+                    Dark
+                </label>
+            </weather-theme>
         </div>
         <div class="page-status">
             <span class="status-label">Current observation station</span>

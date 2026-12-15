@@ -23,7 +23,7 @@
             <div class="chart-frame">
                 <ErrorBoundary @key="Temperatures" @ref="_temperatureBoundary">
                     <ChildContent>
-                <SfChart ID="temperature-chart" Width="100%" Height="100%">
+                <SfChart ID="temperature-chart" Width="100%" Height="100%" Background="transparent">
                     <ChartLegendSettings Visible="false" />
                     <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" Interval="5" LabelIntersectAction="LabelIntersectAction.Hide" EdgeLabelPlacement="EdgeLabelPlacement.Shift">
                         <ChartAxisLabelStyle FontFamily="Montserrat, Arial, sans-serif" Size="12px" Color="var(--muted)" />
@@ -57,7 +57,7 @@
             <div class="chart-frame">
                 <ErrorBoundary @key="Temperatures" @ref="_precipitationBoundary">
                     <ChildContent>
-                <SfChart ID="precipitation-chart" Width="100%" Height="100%">
+                <SfChart ID="precipitation-chart" Width="100%" Height="100%" Background="transparent">
                     <ChartLegendSettings Visible="false" />
                     <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" Interval="5" LabelIntersectAction="LabelIntersectAction.Hide" EdgeLabelPlacement="EdgeLabelPlacement.Shift">
                         <ChartAxisLabelStyle FontFamily="Montserrat, Arial, sans-serif" Size="12px" Color="var(--muted)" />
