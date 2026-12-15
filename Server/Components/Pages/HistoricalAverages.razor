@@ -1,0 +1,36 @@
+@if (IsLoading)
+{
+    <p class="chart-loading">Loading historical comparison…</p>
+}
+else if (ErrorMessage is not null)
+{
+    <p class="chart-error" role="status">@ErrorMessage</p>
+}
+else if (Data is null)
+{
+    <p class="empty-state">No historical observations are available for this day and location.</p>
+}
+else
+{
+    <dl class="metric-list historical-metrics">
+        <div class="metric-row"><dt class="metric-label">Mean Daily Maximum</dt><dd class="metric-value">@WeatherFormatting.Measurement(Data.MaxTemp, "°C")</dd></div>
+        <div class="metric-row"><dt class="metric-label">Daily Mean</dt><dd class="metric-value">@WeatherFormatting.Measurement(Data.MeanTemp, "°C")</dd></div>
+        <div class="metric-row"><dt class="metric-label">Mean Daily Minimum</dt><dd class="metric-value">@WeatherFormatting.Measurement(Data.MinTemp, "°C")</dd></div>
+        <div class="metric-row"><dt class="metric-label">Precipitation</dt><dd class="metric-value">@WeatherFormatting.Measurement(Data.Precipitation, "mm")</dd></div>
+        <div class="metric-row"><dt class="metric-label">Sunshine Hours</dt><dd class="metric-value">@WeatherFormatting.Measurement(Data.SunshineHours, "hours")</dd></div>
+        <div class="metric-row"><dt class="metric-label">Record High</dt><dd class="metric-value">@WeatherFormatting.Record(Data.RecordHigh, Data.RecordHighYear)</dd></div>
+        <div class="metric-row"><dt class="metric-label">Record Low</dt><dd class="metric-value">@WeatherFormatting.Record(Data.RecordLow, Data.RecordLowYear)</dd></div>
+    </dl>
+    <p class="data-note">@Data.SampleCount available years · @Data.FirstYear–@Data.LastYear. Records refer to this sample.</p>
+    <p class="data-note">Temperature: @Data.TemperatureSampleCount/@Data.SampleCount years · complete rain days: @Data.CompletePrecipitationDays/@Data.SampleCount · complete sunshine days: @Data.CompleteSunshineDays/@Data.SampleCount.</p>
+    <p class="data-note">Rain and sunshine averages use complete days only.</p>
+    @if (Data.FirstYear < 2024 && Data.CompleteSunshineDays < Data.SampleCount)
+    {
+        <p class="data-note">Before 2024, the archive can omit late-evening sunshine at northern and western stations in May–July. Days with daylight gaps are excluded, so sunshine may use fewer years than temperature or rain.</p>
+    }
+}
+@code {
+    [Parameter] public HistoricalWeatherSummary? Data { get; set; }
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+}

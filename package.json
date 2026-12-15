@@ -1,0 +1,11 @@
+{
+  "name": "blazor-weather-app-styles",
+  "private": true,
+  "scripts": {
+    "build:styles": "sass --load-path=node_modules --style=compressed --no-source-map --no-error-css --quiet-deps styles/syncfusion.scss Server/wwwroot/css/syncfusion.css"
+  },
+  "devDependencies": {
+    "@syncfusion/blazor-themes": "33.2.15",
+    "sass": "1.105.1"
+  }
+}

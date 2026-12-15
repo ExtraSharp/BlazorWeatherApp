@@ -1,0 +1,31 @@
+@if (IsLoading)
+{
+    <p class="chart-loading">Loading current conditions…</p>
+}
+else if (ErrorMessage is not null)
+{
+    <p class="chart-error" role="status">@ErrorMessage</p>
+}
+else if (CurrentWeatherData?.Weather is not { } weather)
+{
+    <p class="empty-state">No current observations are available for this location. Try another station.</p>
+}
+else
+{
+    <div class="current-weather">
+        <div class="current-temp">
+            <img src="@($"/images/{WeatherIcons.Map(weather.Icon).FileName}")" alt="@WeatherIcons.Map(weather.Icon).Description" class="weather-icon" width="72" height="72" />
+            <span class="temp-value">@WeatherFormatting.Measurement(weather.Temperature, "°C")</span>
+        </div>
+        <dl class="metric-list">
+            <div class="metric-row"><dt class="metric-label">Dew Point</dt><dd class="metric-value">@WeatherFormatting.Measurement(weather.DewPoint, "°C")</dd></div>
+            <div class="metric-row"><dt class="metric-label">Humidity</dt><dd class="metric-value">@WeatherFormatting.Measurement(weather.Humidity, "%")</dd></div>
+            <div class="metric-row"><dt class="metric-label">Cloud Cover</dt><dd class="metric-value">@WeatherFormatting.Measurement(weather.CloudCover, "%")</dd></div>
+        </dl>
+    </div>
+}
+@code {
+    [Parameter] public WeatherResponseModel? CurrentWeatherData { get; set; }
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+}

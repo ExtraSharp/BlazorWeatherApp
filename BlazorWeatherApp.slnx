@@ -4,6 +4,6 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="Charts/Server.csproj" />
+  <Project Path="Server/Server.csproj" />
   <Project Path="Server.Tests/Server.Tests.csproj" />
 </Solution>

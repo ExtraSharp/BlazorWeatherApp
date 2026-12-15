@@ -1,0 +1,106 @@
+<div class="climate-summary">
+    <div class="climate-month-view">
+        <div class="climate-month-picker">
+            <label for="climate-month">Summary month</label>
+            <select id="climate-month" class="text-input" @bind="SelectedMonth">
+                @for (var month = 0; month < Months.Length; month++)
+                {
+                    <option value="@month">@Months[month]</option>
+                }
+            </select>
+        </div>
+        <div class="climate-month-measures" aria-live="polite" aria-atomic="true">
+            @foreach (var group in Groups)
+            {
+                <section class="climate-measure-group" aria-label="@PeriodGroupName(group)">
+                    <h3>@PeriodGroupName(group)</h3>
+                    <dl>
+                        @foreach (var measure in group.Measures)
+                        {
+                            <div class="climate-measure-row">
+                                <dt>@measure.Name</dt>
+                                <dd>@WeatherFormatting.Measurement(Value(SelectedMonth, measure.Row), measure.Unit)</dd>
+                            </div>
+                        }
+                    </dl>
+                </section>
+            }
+        </div>
+        <button type="button" class="btn btn-outline climate-compare" aria-controls="climate-matrix" aria-expanded="@ShowMatrix.ToString().ToLowerInvariant()" @onclick="() => ShowMatrix = !ShowMatrix">
+            @(ShowMatrix ? "Close month comparison" : "Compare all months")
+        </button>
+    </div>
+
+    <div id="climate-matrix" class="climate-matrix @(ShowMatrix ? "is-expanded" : string.Empty)">
+        <p class="climate-scroll-hint">Scroll horizontally, or focus the table and use the arrow keys, to compare all months.</p>
+        <div class="heatmap-wrapper" tabindex="0" role="region" aria-label="Monthly comparison table">
+            <table class="data-table climate-table">
+                <caption class="visually-hidden">Monthly weather summary from available observations. Temperatures are in degrees Celsius. Year is an annual summary; n/a means no data.</caption>
+                <colgroup><col class="climate-label-column" />@for (var month = 0; month < 12; month++) { <col /> }<col class="annual-column" /></colgroup>
+                <thead><tr><th scope="col">Measure</th>@for (var month = 0; month < 13; month++) { <th scope="col" class="@(month == 12 ? "annual-summary" : null)">@ShortMonths[month]</th> }</tr></thead>
+                @foreach (var group in Groups)
+                {
+                    <tbody>
+                        <tr class="climate-group-heading"><th scope="rowgroup" colspan="14">@group.Name @if (group.Measures[0].Unit == "°C") { <span class="measure-unit">@(" · °C")</span> }</th></tr>
+                        @foreach (var measure in group.Measures)
+                        {
+                            <tr data-measure="@measure.Row">
+                                <th scope="row">@measure.Name @if (measure.Unit != "°C") { <span class="measure-unit">@($" ({measure.Unit})")</span> }</th>
+                                @for (var month = 0; month < 13; month++)
+                                {
+                                    var value = Value(month, measure.Row);
+                                    <td class="@(month == 12 ? "annual-summary" : null)" style="background-color: @(month == 12 ? "var(--summary-bg)" : CellColor(value, measure.Row))">@Number(value)</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                }
+            </table>
+        </div>
+        <div class="climate-color-key" role="group" aria-label="Table color key">
+            <span><i class="color-swatch swatch-cool" aria-hidden="true"></i>Below 0°C</span>
+            <span><i class="color-swatch swatch-warm" aria-hidden="true"></i>Above 0°C</span>
+            <span><i class="color-swatch swatch-sun" aria-hidden="true"></i>Sunshine</span>
+            <span><i class="color-swatch swatch-rain" aria-hidden="true"></i>Precipitation</span>
+        </div>
+    </div>
+    <details class="source-note climate-method">
+        <summary>How to read the summary</summary>
+        <p>Monthly highs and lows average each year's monthly extremes. Record highs and lows are the extremes across the full sample.</p>
+        <p>Rain and sunshine average fully observed months. Year totals sum those monthly averages and are omitted if any month lacks a complete sample.</p>
+        <p>In the comparison table, deeper tints show larger temperature magnitudes or monthly totals. Year uses a neutral background because it summarizes the whole year.</p>
+    </details>
+</div>
+
+@code {
+    [Parameter] public double?[,] HeatMapData { get; set; } = new double?[0, 0];
+    [Parameter] public int InitialMonth { get; set; }
+    private int SelectedMonth { get; set; }
+    protected override void OnInitialized() => SelectedMonth = Math.Clamp(InitialMonth, 0, 12);
+    private bool ShowMatrix { get; set; }
+    private static readonly string[] Months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Year · annual summary"];
+    private static readonly string[] ShortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Year"];
+    private sealed record Measure(string Name, string Unit, int Row);
+    private sealed record MeasureGroup(string Name, Measure[] Measures);
+    private static readonly MeasureGroup[] Groups =
+    [
+        new("Daily averages", [new("Mean daily high", "°C", 6), new("Daily mean", "°C", 5), new("Mean daily low", "°C", 4)]),
+        new("Temperature extremes", [new("Record high", "°C", 8), new("Mean monthly high", "°C", 7), new("Mean monthly low", "°C", 3), new("Record low", "°C", 0)]),
+        new("Monthly totals", [new("Sunshine", "hours", 2), new("Precipitation", "mm", 1)])
+    ];
+    private double? Value(int month, int row) => HeatMapData.GetLength(0) > month && HeatMapData.GetLength(1) > row ? HeatMapData[month, row] : null;
+    private string PeriodGroupName(MeasureGroup group) => SelectedMonth == 12 && group.Name == "Monthly totals" ? "Annual totals" : group.Name;
+    private static string Number(double? value) => value?.ToString("F1", WeatherTime.Culture) ?? "n/a";
+    private static string CellColor(double? value, int row)
+    {
+        if (!value.HasValue) return "var(--bg)";
+        var intensity = row switch
+        {
+            1 => Math.Clamp(value.Value / 200, 0, 1),
+            2 => Math.Clamp(value.Value / 300, 0, 1),
+            _ => Math.Clamp(Math.Abs(value.Value) / 35, 0, 1)
+        };
+        var color = row switch { 1 => "var(--heat-rain)", 2 => "var(--heat-sun)", _ when value < 0 => "var(--heat-cool)", _ => "var(--heat-warm)" };
+        return $"color-mix(in srgb, {color} {(int)(intensity * 100)}%, var(--card))";
+    }
+}

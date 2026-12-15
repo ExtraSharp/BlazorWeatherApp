@@ -1,0 +1,112 @@
+@using Syncfusion.Blazor.Charts
+@using Server.Models
+
+<div class="weather-chart">
+    <div class="chart-legend" role="group" aria-label="Visible chart series">
+        <button type="button" class="chart-key" aria-pressed="@ShowHigh.ToString().ToLowerInvariant()" aria-label="Mean daily maximum" aria-controls="temperature-plot" @onclick="() => ShowHigh = !ShowHigh">
+            <svg class="series-swatch series-high" aria-hidden="true" viewBox="0 0 28 12"><path d="M1 6H27" /></svg>Maximum
+        </button>
+        <button type="button" class="chart-key" aria-pressed="@ShowMean.ToString().ToLowerInvariant()" aria-label="Daily mean" aria-controls="temperature-plot" @onclick="() => ShowMean = !ShowMean">
+            <svg class="series-swatch series-mean" aria-hidden="true" viewBox="0 0 28 12"><path d="M1 6H27" stroke-dasharray="2 3" /></svg>Mean
+        </button>
+        <button type="button" class="chart-key" aria-pressed="@ShowLow.ToString().ToLowerInvariant()" aria-label="Mean daily minimum" aria-controls="temperature-plot" @onclick="() => ShowLow = !ShowLow">
+            <svg class="series-swatch series-low" aria-hidden="true" viewBox="0 0 28 12"><path d="M1 6H27" stroke-dasharray="6 3" /></svg>Minimum
+        </button>
+        <button type="button" class="chart-key" aria-pressed="@ShowRain.ToString().ToLowerInvariant()" aria-label="Precipitation" aria-controls="precipitation-plot" @onclick="() => ShowRain = !ShowRain">
+            <svg class="series-swatch series-rain" aria-hidden="true" viewBox="0 0 28 12"><path d="M6 12V5M14 12V1M22 12V7" /></svg>Rainfall
+        </button>
+    </div>
+    <p class="chart-reading-note chart-legend-hint">Select a key to show or hide a series. Both plots use the same days.</p>
+    <div class="weather-plots">
+        <section id="temperature-plot" class="temperature-plot" aria-labelledby="temperature-heading">
+            <h3 id="temperature-heading">Temperature <span class="measure-unit">°C</span></h3>
+            <div class="chart-frame">
+                <ErrorBoundary @key="Temperatures" @ref="_temperatureBoundary">
+                    <ChildContent>
+                <SfChart ID="temperature-chart" Width="100%" Height="100%" Background="transparent">
+                    <ChartLegendSettings Visible="false" />
+                    <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" Interval="5" LabelIntersectAction="LabelIntersectAction.Hide" EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+                        <ChartAxisLabelStyle FontFamily="Montserrat, Arial, sans-serif" Size="12px" Color="var(--muted)" />
+                        <ChartAxisMajorGridLines Width="0" />
+                        <ChartAxisMajorTickLines Width="0" />
+                    </ChartPrimaryXAxis>
+                    <ChartPrimaryYAxis LabelFormat="{value}">
+                        <ChartAxisLabelStyle FontFamily="Montserrat, Arial, sans-serif" Size="12px" Color="var(--muted)" />
+                        <ChartAxisMajorGridLines Width="1" Color="var(--border)" />
+                        <ChartAxisMajorTickLines Width="0" />
+                    </ChartPrimaryYAxis>
+                    <ChartTooltipSettings Enable="true" Shared="true"><ChartTooltipTextStyle FontFamily="Montserrat, Arial, sans-serif" /></ChartTooltipSettings>
+                    <ChartSeriesCollection>
+                        <ChartSeries Name="Mean daily maximum (°C)" DataSource="@Temperatures" XName="X" YName="High" Type="ChartSeriesType.Line" Width="2" Fill="var(--series-high)" Visible="@ShowHigh"><ChartSeriesAnimation Enable="false" /></ChartSeries>
+                        <ChartSeries Name="Daily mean (°C)" DataSource="@Temperatures" XName="X" YName="Mean" Type="ChartSeriesType.Line" Width="3" Fill="var(--series-mean)" DashArray="2,3" Visible="@ShowMean"><ChartSeriesAnimation Enable="false" /></ChartSeries>
+                        <ChartSeries Name="Mean daily minimum (°C)" DataSource="@Temperatures" XName="X" YName="Low" Type="ChartSeriesType.Line" Width="2" Fill="var(--series-low)" DashArray="6,3" Visible="@ShowLow"><ChartSeriesAnimation Enable="false" /></ChartSeries>
+                    </ChartSeriesCollection>
+                </SfChart>
+                    </ChildContent>
+                    <ErrorContent>
+                        <p class="chart-error" role="status">Temperature plot could not be displayed. The values remain available in the table below.</p>
+                        <button type="button" class="btn btn-outline plot-retry" @onclick="() => _temperatureBoundary?.Recover()">Retry temperature plot</button>
+                    </ErrorContent>
+                </ErrorBoundary>
+            </div>
+            @if (!ShowHigh && !ShowMean && !ShowLow) { <p class="chart-reading-note" role="status">Temperature series are hidden. Select a key above to show one.</p> }
+            <p class="plot-axis-label">Day of month</p>
+        </section>
+        <section id="precipitation-plot" class="precipitation-plot" aria-labelledby="precipitation-heading">
+            <h3 id="precipitation-heading">Precipitation <span class="measure-unit">mm</span></h3>
+            <div class="chart-frame">
+                <ErrorBoundary @key="Temperatures" @ref="_precipitationBoundary">
+                    <ChildContent>
+                <SfChart ID="precipitation-chart" Width="100%" Height="100%" Background="transparent">
+                    <ChartLegendSettings Visible="false" />
+                    <ChartPrimaryXAxis ValueType="Syncfusion.Blazor.Charts.ValueType.Category" Interval="5" LabelIntersectAction="LabelIntersectAction.Hide" EdgeLabelPlacement="EdgeLabelPlacement.Shift">
+                        <ChartAxisLabelStyle FontFamily="Montserrat, Arial, sans-serif" Size="12px" Color="var(--muted)" />
+                        <ChartAxisMajorGridLines Width="0" />
+                        <ChartAxisMajorTickLines Width="0" />
+                    </ChartPrimaryXAxis>
+                    <ChartPrimaryYAxis Minimum="0" LabelFormat="{value}">
+                        <ChartAxisLabelStyle FontFamily="Montserrat, Arial, sans-serif" Size="12px" Color="var(--muted)" />
+                        <ChartAxisMajorGridLines Width="1" Color="var(--border)" />
+                        <ChartAxisMajorTickLines Width="0" />
+                    </ChartPrimaryYAxis>
+                    <ChartTooltipSettings Enable="true"><ChartTooltipTextStyle FontFamily="Montserrat, Arial, sans-serif" /></ChartTooltipSettings>
+                    <ChartSeriesCollection>
+                        <ChartSeries Name="Precipitation (mm)" DataSource="@Temperatures" XName="X" YName="Precipitation" Type="ChartSeriesType.Column" Fill="var(--series-rain)" ColumnWidth="0.7" Visible="@ShowRain"><ChartSeriesAnimation Enable="false" /></ChartSeries>
+                    </ChartSeriesCollection>
+                </SfChart>
+                    </ChildContent>
+                    <ErrorContent>
+                        <p class="chart-error" role="status">Precipitation plot could not be displayed. The values remain available in the table below.</p>
+                        <button type="button" class="btn btn-outline plot-retry" @onclick="() => _precipitationBoundary?.Recover()">Retry precipitation plot</button>
+                    </ErrorContent>
+                </ErrorBoundary>
+            </div>
+            @if (!ShowRain) { <p class="chart-reading-note" role="status">Rainfall is hidden. Select Rainfall above to show it.</p> }
+            <p class="plot-axis-label">Day of month</p>
+        </section>
+    </div>
+</div>
+
+<details class="source-note chart-values">
+    <summary>View chart values as a table</summary>
+    <div class="heatmap-wrapper" tabindex="0" role="region" aria-label="Daily averages table">
+        <table class="data-table daily-values-table">
+            <caption class="visually-hidden">Daily temperature and precipitation averages</caption>
+            <thead><tr><th scope="col">Day</th><th scope="col">Maximum (°C)</th><th scope="col">Mean (°C)</th><th scope="col">Minimum (°C)</th><th scope="col">Precipitation (mm)</th></tr></thead>
+            <tbody>@foreach (var day in Temperatures)
+            {
+                <tr><th scope="row">@day.X</th><td>@WeatherFormatting.Number(day.High)</td><td>@WeatherFormatting.Number(day.Mean)</td><td>@WeatherFormatting.Number(day.Low)</td><td>@WeatherFormatting.Number(day.Precipitation)</td></tr>
+            }</tbody>
+        </table>
+    </div>
+</details>
+
+@code {
+    [Parameter] public IReadOnlyList<ChartDataModel> Temperatures { get; set; } = [];
+    private ErrorBoundary? _temperatureBoundary;
+    private ErrorBoundary? _precipitationBoundary;
+    private bool ShowHigh { get; set; } = true;
+    private bool ShowMean { get; set; } = true;
+    private bool ShowLow { get; set; } = true;
+    private bool ShowRain { get; set; } = true;
+}

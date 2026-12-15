@@ -1,0 +1,139 @@
+@page "/"
+@using Syncfusion.Blazor.DropDowns
+
+<PageTitle>Germany Weather Overview</PageTitle>
+
+<div class="page-shell" id="weather-dashboard">
+    <header class="page-header">
+        <div class="page-title">
+            <h1>Germany Weather Overview</h1>
+            <p>Live conditions, historical averages, and monthly trends.</p>
+            <weather-theme role="radiogroup" aria-label="Color theme">
+                <label>
+                    <input type="radio" name="theme" value="system" class="visually-hidden" />
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M12 17v4M8 21h8" /></svg>
+                    System
+                </label>
+                <label>
+                    <input type="radio" name="theme" value="light" class="visually-hidden" />
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></svg>
+                    Light
+                </label>
+                <label>
+                    <input type="radio" name="theme" value="dark" class="visually-hidden" />
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 14.5A9 9 0 0 1 9.5 3.2a9 9 0 1 0 11.3 11.3Z" /></svg>
+                    Dark
+                </label>
+            </weather-theme>
+        </div>
+        <div class="page-status">
+            <span class="status-label">Current observation station</span>
+            <span class="status-value">@State.StationDisplayName</span>
+            <span class="status-subtitle">Last updated @State.LastUpdatedTime</span>
+            @if (State.LoadedLatitude is not null)
+            {
+                <span class="status-subtitle">Coordinates @State.LoadedLatitude, @State.LoadedLongitude</span>
+            }
+        </div>
+    </header>
+
+    <section class="card filters-card" aria-label="Choose a weather location">
+        <form @onsubmit="RefreshData" @onsubmit:preventDefault>
+            <div class="filters-grid">
+                <div class="field">
+                    <label class="field-label" for="station">Station</label>
+                    <div class="control-wrapper">
+                        <SfComboBox ID="station" TValue="string" TItem="WeatherStationOption" Placeholder="Search stations"
+                                    InputAttributes="StationInputAttributes"
+                                    Value="@State.SelectedStationId" DataSource="@State.StationData" AllowFiltering="true"
+                                    FilterType="Syncfusion.Blazor.DropDowns.FilterType.Contains" AllowCustom="false"
+                                    Enabled="@(!State.IsBusy && !State.IsStationsLoading)">
+                            <ComboBoxEvents TValue="string" TItem="WeatherStationOption" ValueChange="OnChange" />
+                            <ComboBoxFieldSettings Value="Id" Text="Text" />
+                        </SfComboBox>
+                    </div>
+                </div>
+                <div class="field">
+                    <label class="field-label" for="latitude">Latitude</label>
+                    <input id="latitude" class="text-input" type="text" inputmode="decimal" maxlength="24" required
+                           @bind="State.Latitude" @bind:event="oninput" @bind:after="OnCoordinatesEdited" disabled="@State.IsBusy"
+                           aria-invalid="@(State.LatitudeInvalid ? "true" : "false")"
+                           aria-describedby="@(State.LatitudeInvalid ? "coordinate-hint coordinate-validation" : "coordinate-hint")" />
+                </div>
+                <div class="field">
+                    <label class="field-label" for="longitude">Longitude</label>
+                    <input id="longitude" class="text-input" type="text" inputmode="decimal" maxlength="24" required
+                           @bind="State.Longitude" @bind:event="oninput" @bind:after="OnCoordinatesEdited" disabled="@State.IsBusy"
+                           aria-invalid="@(State.LongitudeInvalid ? "true" : "false")"
+                           aria-describedby="@(State.LongitudeInvalid ? "coordinate-hint coordinate-validation" : "coordinate-hint")" />
+                </div>
+                <div class="field actions-field">
+                    <button type="submit" class="btn btn-primary refresh-button" disabled="@State.IsBusy">@(State.IsRefreshing ? "Refreshing…" : "Refresh")</button>
+                </div>
+            </div>
+            <div class="filter-help">
+                <p id="coordinate-hint" class="card-subtitle">Latitude −90 to 90, longitude −180 to 180. Decimal points and commas accepted.</p>
+                <button type="button" class="btn btn-outline" @onclick="UseCurrentLocation" disabled="@(State.IsBusy || State.IsLocating)">@(State.IsLocating ? "Finding location…" : "Use my location")</button>
+            </div>
+        </form>
+        <div id="coordinate-error" role="alert">
+            @if (State.ErrorMessage is not null) { <p class="inline-alert" id="@(State.ErrorMessage == WeatherDashboardPageState.InvalidCoordinatesMessage ? "coordinate-validation" : null)">@State.ErrorMessage</p> }
+        </div>
+        @if (State.StationErrorMessage is not null) { <p class="inline-alert" role="status">@State.StationErrorMessage</p> }
+        <p class="load-status" role="status">@(State.IsRefreshing ? "Loading weather for the selected coordinates…" : string.Empty)</p>
+    </section>
+
+    <section class="section-grid" aria-label="Current and historical weather">
+        <div class="card" aria-busy="@State.IsCurrentLoading.ToString().ToLowerInvariant()">
+            <h2>Current Weather</h2>
+            <CurrentWeather CurrentWeatherData="State.Snapshot?.CurrentWeather" IsLoading="@State.IsCurrentLoading"
+                            ErrorMessage="@(State.Snapshot?.CurrentError ?? (State.Snapshot is null ? State.ErrorMessage : null))" />
+        </div>
+        <div class="card" aria-busy="@State.IsHistoricalLoading.ToString().ToLowerInvariant()">
+            <h2>Historical comparison for @TodayLabel</h2>
+            <HistoricalAverages Data="State.Snapshot?.HistoricalAverages" IsLoading="@State.IsHistoricalLoading"
+                                ErrorMessage="@(State.Snapshot?.HistoricalError ?? (State.Snapshot is null ? State.ErrorMessage : null))" />
+            @if (IsLeapDay) { <p class="data-note">28 February is used in non-leap years.</p> }
+            @if (!State.IsHistoricalLoading) { <SourceNote Sources="@(State.Snapshot?.HistoricalSources ?? [])" IsPartial="@(State.Snapshot?.HistoricalPartial ?? false)" /> }
+        </div>
+    </section>
+
+    <section class="card chart-card" aria-labelledby="climate-heading" aria-busy="@State.IsClimateLoading.ToString().ToLowerInvariant()">
+        <div class="card-header">
+            <div>
+                <h2 id="climate-heading">Monthly weather summary</h2>
+                <p class="card-subtitle">@WeatherService.ClimatePeriod</p>
+            </div>
+        </div>
+        <div class="chart-body">
+            @if (State.IsClimateLoading) { <p class="chart-loading" role="status">Loading monthly summary…</p> }
+            else if (State.Snapshot?.ClimateError is not null) { <p class="chart-error" role="status">@State.Snapshot.ClimateError</p> }
+            else if (State.Snapshot?.HeatMapData is null) { <p class="empty-state">No monthly observations are available for this location. Try another station.</p> }
+            else { <HeatMap HeatMapData="State.Snapshot.HeatMapData" InitialMonth="@(GetToday().Month - 1)" /> }
+        </div>
+        <p class="data-note">This recent summary is not a 30-year climate normal. Temperature statistics use available observations. Totals average complete months; records refer to this sample.</p>
+        @if (!State.IsClimateLoading) { <ObservationCoverage Months="@(State.Snapshot?.ClimateMonths ?? [])" /> }
+        @if (!State.IsClimateLoading) { <SourceNote Sources="@(State.Snapshot?.ClimateSources ?? [])" IsPartial="@(State.Snapshot?.ClimatePartial ?? false)" /> }
+    </section>
+
+    <section class="card chart-card" aria-labelledby="chart-heading" aria-busy="@((State.IsChartLoading || State.IsMonthNavigationLoading).ToString().ToLowerInvariant())">
+        <div class="card-header">
+            <div>
+                <h2 id="chart-heading">Mean temperatures and precipitation</h2>
+                <p class="card-subtitle">@State.SelectedMonthLabel · @State.ChartPeriod</p>
+            </div>
+            <nav class="month-nav" aria-label="Chart month">
+                <button class="btn btn-outline" type="button" @onclick="() => ChangeMonth(-1)" disabled="@(State.IsBusy || State.LoadedLatitude is null || !CanGoPrevious)">Previous</button>
+                <button class="btn btn-outline" type="button" @onclick="() => ChangeMonth(1)" disabled="@(State.IsBusy || State.LoadedLatitude is null || !State.CanGoNext(GetToday()))">Next</button>
+            </nav>
+        </div>
+        <div class="chart-body">
+            @if (State.IsMonthNavigationLoading || State.IsChartLoading) { <p class="chart-loading" role="status">Loading monthly comparison…</p> }
+            else if (State.ChartErrorMessage is not null) { <p class="chart-error" role="status">@State.ChartErrorMessage</p> }
+            else if (State.Temperatures.Count == 0) { <p class="empty-state">No monthly comparison is available for this location. Try another month or station.</p> }
+            else { <WeatherChart Temperatures="State.Temperatures" /> }
+        </div>
+        <p class="data-note">Each day averages the available observations in completed months from the comparison period.</p>
+        @if (!State.IsChartLoading && !State.IsMonthNavigationLoading) { <SourceNote Sources="State.ChartSources" IsPartial="State.ChartPartial" /> }
+    </section>
+</div>
